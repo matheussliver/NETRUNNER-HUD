@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<title>NETRUNNER HUD</title>
+<style>
+/* served by the HUD itself (fonts/, SIL Open Font License), so the panel loads without internet */
+@font-face { font-family: "Orbitron"; font-weight: 400 900; font-display: swap; src: url(/fonts/orbitron.woff2) format("woff2"); }
+@font-face { font-family: "Share Tech Mono"; font-weight: 400; font-display: swap; src: url(/fonts/share-tech-mono.woff2) format("woff2"); }
+:root {
+  --bg: #05060a;
+  --panel: rgba(0, 240, 255, 0.035);
+  --cyan: #00f0ff;
+  --magenta: #ff2bd6;
+  --yellow: #f8e71c;
+  --red: #ff3355;
+  --green: #39ff88;
+  --dim: #6a93a3;
+  --text: #b8f6ff;
+  --mono: "Share Tech Mono", ui-monospace, monospace;
+  --display: "Orbitron", "Share Tech Mono", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); overflow: hidden; }
+body {
+  background:
+    linear-gradient(rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(ellipse at 50% 120%, rgba(255,43,214,.18), transparent 60%),
+    var(--bg);
+}
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 10;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
+body::before { content: ""; position: fixed; left: 0; right: 0; height: 30%; z-index: 9; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(0,240,255,.05), transparent); animation: sweep 7s linear infinite; }
+@keyframes sweep { from { top: -30%; } to { top: 100%; } }
+
+#hud { position: absolute; inset: 6px; display: grid; gap: 6px;
+  grid-template-columns: 1.1fr 1fr 1fr 1fr; grid-template-rows: auto 1fr; transition: transform 2s ease; }
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px;
+  border-bottom: 1px solid var(--magenta); padding: 2px 4px 4px; font-size: 11px; color: var(--dim); }
+.logo { font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--cyan); letter-spacing: 2px;
+  text-shadow: 0 0 6px var(--cyan), 2px 0 var(--magenta); }
+.logo.glitch { animation: glitch .35s steps(2) 1; }
+@keyframes glitch {
+  0% { transform: translate(0); text-shadow: -3px 0 var(--magenta), 3px 0 var(--yellow); clip-path: inset(10% 0 40% 0); }
+  50% { transform: translate(2px,-1px); clip-path: inset(50% 0 5% 0); }
+  100% { transform: translate(0); clip-path: none; }
+}
+header .host { color: var(--magenta); }
+header .spacer { flex: 1; }
+#clock { font-family: var(--display); color: var(--yellow); font-size: 14px; text-shadow: 0 0 6px rgba(248,231,28,.6); }
+.tag { padding: 1px 6px; border: 1px solid currentColor; }
+.ok { color: var(--green); } .bad { color: var(--red); } .blink { animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+
+.col { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
+.panel { position: relative; background: var(--panel); border: 1px solid rgba(0,240,255,.35); padding: 5px 7px 6px; min-height: 0;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.panel::before { content: ""; position: absolute; top: 0; left: 0; width: 26px; height: 2px; background: var(--magenta); box-shadow: 0 0 6px var(--magenta); }
+.panel.grow { flex: 1; overflow: hidden; }
+.title { font-family: var(--display); font-size: 8.5px; letter-spacing: 2px; color: var(--magenta); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 4px; white-space: nowrap; }
+.title span:last-child { color: var(--dim); font-family: var(--mono); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
+.big { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; color: var(--cyan); text-shadow: 0 0 10px rgba(0,240,255,.7); }
+.big small { font-size: 12px; color: var(--dim); }
+.big.mag { color: var(--magenta); text-shadow: 0 0 10px rgba(255,43,214,.7); }
+.row { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; gap: 6px; white-space: nowrap; }
+.row b { font-weight: normal; color: var(--cyan); }
+.bar { height: 6px; background: rgba(0,240,255,.08); margin: 3px 0 5px; position: relative; overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); transition: width .6s ease, background .6s; }
+.bar.seg i { background: repeating-linear-gradient(90deg, var(--c, var(--cyan)) 0 5px, transparent 5px 7px); box-shadow: none; }
+canvas { width: 100%; display: block; }
+#cores { display: grid; gap: 2px; height: 40px; align-items: end; margin-top: 4px; overflow: hidden; }
+#cores i { display: block; background: var(--cyan); box-shadow: 0 -200px 0 0 rgba(0,240,255,.07), 0 0 4px var(--cyan); min-height: 2px; transition: height .5s, background .5s; }
+.temp { display: grid; grid-template-columns: 28px 1fr 38px; align-items: center; gap: 5px; font-size: 11px; margin: 2px 0; }
+.temp .bar { margin: 0; height: 7px; }
+.temp b { text-align: right; font-weight: normal; }
+.list { width: 100%; font-size: 11px; border-collapse: collapse; table-layout: fixed; }
+.list td { padding: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list td.r { text-align: right; width: 34%; }
+.y { color: var(--yellow); } .d { color: var(--dim); } .c { color: var(--cyan); } .m { color: var(--magenta); }
+.dot { display: inline-block; width: 6px; height: 6px; margin-right: 5px; background: var(--dim); vertical-align: middle; }
+.dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot.err { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.dot.wait { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); animation: blink 1s steps(2) infinite; }
+.hot { color: var(--red) !important; text-shadow: 0 0 6px var(--red); }
+.warm { color: var(--yellow) !important; }
+
+#tap { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5,6,10,.82);
+  font-family: var(--display); color: var(--cyan); letter-spacing: 3px; font-size: 14px; text-align: center; }
+#tap small { display: block; margin-top: 8px; color: var(--dim); font-family: var(--mono); letter-spacing: 0; }
+#tap.hide, #alert.hide { display: none; }
+#alert { position: fixed; inset: 0; z-index: 16; pointer-events: none; display: grid; place-items: center;
+  border: 4px solid var(--red); box-shadow: inset 0 0 80px rgba(255,51,85,.55); animation: alarm 1s steps(2) infinite; }
+#alert div { background: rgba(5,6,10,.88); border: 1px solid var(--red); padding: 10px 22px; text-align: center; }
+#alert strong { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: 3px; color: var(--red); text-shadow: 0 0 12px var(--red), 2px 0 var(--yellow); }
+#alert span { font-size: 13px; color: var(--yellow); }
+@keyframes alarm { 50% { border-color: transparent; box-shadow: inset 0 0 30px rgba(255,51,85,.2); } }
+
+
+/* ---- PROC::INSPECT: second HUD screen for process detail + kill ---- */
+.a-proc { cursor: pointer; }
+.a-proc .title span:last-child::after { content: " »"; color: var(--magenta); }
+#procView { position: fixed; inset: 0; z-index: 12; display: grid; gap: 8px; padding: 8px;
+  grid-template-columns: 1.25fr 1fr; grid-template-rows: auto minmax(0, 1fr);
+  background: linear-gradient(rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); }
+#procView.hide { display: none; }
+.pv-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--magenta); padding-bottom: 6px; }
+.pv-head .logo { font-size: 18px; }
+.pv-btn { font-family: var(--mono); font-size: 15px; color: var(--cyan); background: rgba(0,240,255,.06);
+  border: 1px solid rgba(0,240,255,.4); padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.pv-btn.on { color: var(--bg); background: var(--cyan); }
+.pv-btn:disabled { opacity: .3; cursor: default; }
+.pv-list { overflow-y: auto; }
+.pv-list table { width: 100%; border-collapse: collapse; font-size: 15px; table-layout: fixed; }
+.pv-list th { text-align: left; font-family: var(--display); font-size: 11px; letter-spacing: 2px; color: var(--magenta); padding: 4px 6px; position: sticky; top: 0; background: var(--bg); }
+.pv-list td { padding: 7px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid rgba(0,240,255,.08); }
+.pv-list tr.sel td { background: rgba(255,43,214,.16); color: #fff; }
+.pv-list tr.locked td:first-child { color: var(--dim); }
+.pv-list .r { text-align: right; }
+.pv-detail { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.pv-name { font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--cyan); text-shadow: 0 0 8px rgba(0,240,255,.6); word-break: break-all; }
+.pv-detail .row { font-size: 15px; }
+.pv-cmd { flex: 1; min-height: 60px; overflow-y: auto; font-size: 13px; color: var(--text); background: rgba(0,0,0,.35);
+  border: 1px solid rgba(0,240,255,.2); padding: 8px; word-break: break-all; white-space: pre-wrap; }
+.pv-actions { display: flex; gap: 10px; }
+.pv-actions .pv-btn { flex: 1; min-height: 52px; font-size: 16px; }
+.pv-actions .term { color: var(--yellow); border-color: rgba(248,231,28,.5); }
+.pv-actions .kill { color: var(--red); border-color: rgba(255,51,85,.6); }
+.pv-actions .arm { background: var(--red); color: #fff; animation: blink .5s steps(2) infinite; }
+#pvMsg { min-height: 20px; font-size: 14px; }
+
+/* ---- CLAUDE aguardando: centred alarm like the temperature one, pulsing magenta.
+   The frame lets touches through; only the box takes a tap (to dismiss). Below #alert and #tap. ---- */
+#attn { position: fixed; inset: 0; z-index: 15; pointer-events: none; display: grid; place-items: center;
+  border: 4px solid var(--magenta); box-shadow: inset 0 0 80px rgba(255,43,214,.5); animation: attnPulse 1.6s ease-in-out infinite; }
+#attn.hide { display: none; }
+#attn div { pointer-events: auto; cursor: pointer; max-width: 80vw; background: rgba(5,6,10,.9);
+  border: 1px solid var(--magenta); padding: 14px 26px; text-align: center; }
+#attn strong { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: 3px;
+  color: var(--magenta); text-shadow: 0 0 12px var(--magenta), 2px 0 var(--cyan); }
+#attn b { display: block; margin-top: 6px; font-family: var(--mono); font-size: 15px; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#attn span { display: block; margin-top: 4px; font-size: 13px; color: var(--cyan); }
+html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 20px; } html.tablet #attn span { font-size: 16px; }
+@keyframes attnPulse { 50% { border-color: rgba(255,43,214,.15); box-shadow: inset 0 0 24px rgba(255,43,214,.15); } }
+
+/* ---- ATALHOS: lock, suspend, audio output. Below #tap (z 20), so the wake tap lands on JACK-IN ---- */
+#quickView { position: fixed; inset: 0; z-index: 14; display: flex; flex-direction: column; gap: 12px; padding: 8px;
+  background: linear-gradient(rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); }
+#quickView.hide { display: none; }
+.qk-label { font-family: var(--mono); color: var(--magenta); letter-spacing: 1px; font-size: 14px; }
+.qk-sys { display: flex; gap: 14px; }
+.qk-sys .pv-btn { flex: 1; min-height: 76px; font-size: 20px; }
+.qk-sys .pv-btn svg { width: 24px; height: 24px; fill: currentColor; vertical-align: -5px; margin-right: 8px; }
+.qk-sys .arm { background: var(--red); color: #fff; border-color: var(--red); animation: blink .5s steps(2) infinite; }
+#qkMsg { min-height: 20px; font-size: 14px; }
+/* audio outputs sit in the lower half, away from the screen centre the wake tap hits */
+.qk-audio { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+#qkOutputs { display: flex; gap: 14px; }
+#qkOutputs .pv-btn { flex: 1; min-height: 76px; font-size: 18px; text-align: left; }
+#qkOutputs .pv-btn small { display: block; font-size: 12px; opacity: .75; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- RASCUNHO: S Pen sketch pad, saved to ~/Notas on the laptop ---- */
+.sk-open { display: none; font-family: var(--mono); font-size: inherit; color: var(--magenta); background: transparent; cursor: pointer; }
+html.tablet .sk-open { display: inline-block; padding: 4px 10px; }
+#sketchView { position: fixed; inset: 0; z-index: 13; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--bg); }
+#sketchView.hide { display: none; }
+/* while sketching, stop painting the HUD underneath so the pen gets the GPU */
+html.sketching #hud, html.sketching body::before, html.sketching body::after { display: none; }
+.sk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--magenta); padding-bottom: 6px; }
+.sk-bar .logo { font-size: 18px; margin-right: 6px; }
+.sk-bar { gap: 6px; flex-wrap: nowrap; }
+.sk-bar .pv-btn { padding: 8px 9px; white-space: nowrap; }
+/* status floats over the bottom of the pad, so long messages never push the toolbar onto two lines */
+#skMsg { position: absolute; left: 18px; bottom: 16px; pointer-events: none; font-size: 14px;
+  background: rgba(10,13,20,.85); padding: 3px 8px; }
+#skMsg:empty { display: none; }
+.sk-swatch { width: 40px; height: 40px; border: 2px solid transparent; cursor: pointer; }
+.sk-swatch.on { border-color: #fff; box-shadow: 0 0 8px #fff; }
+#skGallery { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 10px; align-content: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#skGallery.hide, #skCanvas.hide { display: none; }
+.sk-item { position: relative; padding: 0; background: #0a0d14; border: 1px solid rgba(0,240,255,.35); cursor: pointer;
+  font-family: var(--mono); color: var(--dim); text-align: left; }
+.sk-item img { display: block; width: 100%; aspect-ratio: 10 / 7; object-fit: contain; }
+.sk-item span { display: block; padding: 4px 6px; font-size: 13px; }
+.sk-item.arm { border-color: var(--red); }
+.sk-item.arm span { color: #fff; background: var(--red); }
+.sk-empty { grid-column: 1 / -1; padding: 30px; text-align: center; }
+#skCanvas { flex: 1; min-height: 0; width: 100%; touch-action: none; border: 1px solid rgba(0,240,255,.3);
+  background: #0a0d14; cursor: crosshair; }
+
+/* ---- tablet layout: 9.7" 4:3 screen, larger type, 3 wide columns ---- */
+html.tablet #hud { inset: 8px; gap: 8px; grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head head"
+    "cpu mem claude"
+    "cpu disk claude"
+    "trace net docker"
+    "therm proc gh"; }
+html.tablet .col { display: contents; }
+html.tablet header { grid-area: head; font-size: 15px; gap: 16px; }
+html.tablet .logo { font-size: 22px; }
+html.tablet #clock { font-size: 20px; }
+html.tablet .a-cpu { grid-area: cpu; } html.tablet .a-trace { grid-area: trace; }
+html.tablet .a-mem { grid-area: mem; } html.tablet .a-disk { grid-area: disk; } html.tablet .a-net { grid-area: net; }
+html.tablet .a-therm { grid-area: therm; } html.tablet .a-proc { grid-area: proc; }
+html.tablet .a-claude { grid-area: claude; }
+html.tablet .a-docker { grid-area: docker; }
+html.tablet .a-claude .row, html.tablet .a-agy .row { margin-top: 4px; }
+html.tablet .a-agy { grid-area: agy; } html.tablet .a-gh { grid-area: gh; }
+html.tablet .panel { padding: 8px 11px 9px; overflow: hidden; }
+html.tablet .panel::before { width: 34px; }
+html.tablet .title { font-size: 12px; margin-bottom: 6px; }
+html.tablet .big { font-size: 44px; }
+html.tablet .big small { font-size: 17px; }
+html.tablet .row, html.tablet .temp, html.tablet .list { font-size: 15px; }
+html.tablet .bar { height: 9px; margin: 4px 0 7px; }
+html.tablet .temp { grid-template-columns: 40px 1fr 54px; gap: 8px; margin: 4px 0; }
+html.tablet .temp .bar { height: 10px; }
+html.tablet .list td { padding: 2px 0; }
+html.tablet .a-docker .list td { padding: 0; }
+html.tablet .dot { width: 8px; height: 8px; margin-right: 7px; }
+html.tablet .a-cpu { display: flex; flex-direction: column; }
+html.tablet #cores { flex: 1; height: auto; min-height: 70px; margin-top: 10px; gap: 4px; }
+html.tablet #tap { font-size: 22px; } html.tablet #tap small { font-size: 15px; }
+html.tablet #alert strong { font-size: 34px; } html.tablet #alert span { font-size: 18px; }
+
+html:not(.tablet) .a-media, html:not(.tablet) .a-sys, html:not(.tablet) .a-nodes { display: none; }
+html.tablet .a-nodes { grid-area: nodes; }
+.node { margin-bottom: 6px; }
+.node .bar { margin: 3px 0 2px; }
+html.tablet #hud { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "head head head"
+    "cpu claude agy"
+    "mem net docker"
+    "disk net docker"
+    "trace net gh"
+    "therm proc sys"
+    "nodes proc media"; }
+html.tablet .a-media { grid-area: media; } html.tablet .a-sys { grid-area: sys; }
+.md-title { font-size: 16px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+.md-ctl { display: flex; gap: 10px; margin-top: 4px; }
+.md-ctl button { flex: 1; min-height: 46px; font-size: 22px; font-family: var(--mono); color: var(--cyan);
+  background: rgba(0,240,255,.06); border: 1px solid rgba(0,240,255,.4); cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); }
+.md-ctl button svg { width: 26px; height: 26px; fill: currentColor; vertical-align: middle; filter: drop-shadow(0 0 4px currentColor); }
+.md-ctl button:active { background: rgba(255,43,214,.25); border-color: var(--magenta); }
+.md-ctl button:disabled { opacity: .35; }
+#mdPlay.playing { color: var(--magenta); }
+/* volume row: kept out of .md-ctl, whose buttons are disabled when no player is open */
+.md-vol { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.md-vol.off { opacity: .35; pointer-events: none; }
+#volMute { width: 44px; height: 32px; flex: none; color: var(--cyan); background: rgba(0,240,255,.06);
+  border: 1px solid rgba(0,240,255,.4); cursor: pointer; padding: 0; }
+#volMute svg { width: 20px; height: 20px; fill: currentColor; vertical-align: middle; }
+#volMute.muted { color: var(--magenta); border-color: var(--magenta); }
+#volTrack { flex: 1; height: 32px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+#volTrack .bar { flex: 1; margin: 0; }
+#volTrack.muted .bar i { background: var(--dim); box-shadow: none; }
+#volTrack .bar i { transition: none; }
+#volPct { width: 52px; flex: none; text-align: right; font-family: var(--mono); color: var(--cyan); }
+#volPct.muted { color: var(--magenta); }
+html.tablet .md-ctl button { min-height: 40px; }
+
+@media (orientation: portrait) {
+  html:not(.tablet) #hud { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div id="hud">
+  <header>
+    <span class="logo" id="logo">NETRUNNER//HUD</span>
+    <span>NODE <span class="host" id="host">—</span></span>
+    <span>UP <span id="uptime">—</span></span>
+    <span class="spacer"></span>
+    <button id="quickBtn" class="tag sk-open"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:currentColor;vertical-align:-2px"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg> ATALHOS</button>
+    <button id="sketchBtn" class="tag sk-open"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:currentColor;vertical-align:-2px"><path d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z"/></svg> RASCUNHO</button>
+    <span id="link" class="tag bad blink">NO LINK</span>
+    <span id="clock">--:--:--</span>
+  </header>
+
+  <section class="col">
+    <div class="panel a-cpu">
+      <div class="title"><span>CPU::CORE</span><span id="cpuMeta">—</span></div>
+      <div class="row"><span class="big" id="cpuPct">--<small>%</small></span><span>LOAD <b id="load">—</b></span></div>
+      <div id="cores"></div>
+    </div>
+    <div class="panel grow a-trace">
+      <div class="title"><span>CPU::TRACE</span><span>60s</span></div>
+      <canvas id="cpuChart"></canvas>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="panel a-mem">
+      <div class="title"><span>MEM::BANK</span><span id="memMeta">—</span></div>
+      <div class="row"><span class="big" id="memPct">--<small>%</small></span><span>SWAP <b id="swap">—</b></span></div>
+      <div class="bar seg"><i id="memBar"></i></div>
+    </div>
+    <div class="panel a-disk">
+      <div class="title"><span>DISK::NVME</span><span id="diskMeta">—</span></div>
+      <div class="bar seg" style="--c: var(--magenta)"><i id="diskBar"></i></div>
+      <div class="row"><span>RD <b id="diskR">—</b></span><span>WR <b id="diskW">—</b></span></div>
+    </div>
+    <div class="panel grow a-net">
+      <div class="title"><span>NET::UPLINK</span><span><span class="c">▼</span><span id="netRx">—</span> <span class="m">▲</span><span id="netTx">—</span></span></div>
+      <canvas id="netChart"></canvas>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="panel a-therm">
+      <div class="title"><span>THERMAL</span><span id="fan">—</span></div>
+      <div class="temp"><span>CPU</span><div class="bar"><i id="tCpuBar"></i></div><b id="tCpu">—</b></div>
+      <div class="temp"><span>GPU</span><div class="bar"><i id="tGpuBar"></i></div><b id="tGpu">—</b></div>
+      <div class="temp"><span>SSD</span><div class="bar"><i id="tSsdBar"></i></div><b id="tSsd">—</b></div>
+      <div class="row" style="margin-top:3px"><span>GPU <b id="gpu">—</b></span><span>BAT <b id="bat">—</b></span></div>
+    </div>
+    <div class="panel grow a-proc">
+      <div class="title"><span>PROC::TOP</span><span>CPU · MEM</span></div>
+      <table class="list" id="procs"></table>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="panel a-claude">
+      <div class="title"><span>CLAUDE::LINK</span><span id="clMeta">—</span></div>
+      <div class="row"><span>5H <b id="cl5h">—</b></span><span class="d" id="cl5hReset"></span></div>
+      <div class="bar seg"><i id="cl5hBar"></i></div>
+      <div class="row"><span>SEMANA <b id="cl7d">—</b></span><span class="d" id="cl7dReset"></span></div>
+      <div class="bar seg"><i id="cl7dBar"></i></div>
+      <div class="row"><span>HOJE <b id="clCost">—</b></span><span>TOKENS <b id="clTokens">—</b></span></div>
+    </div>
+    <div class="panel a-agy">
+      <div class="title"><span>AGY::LINK</span><span id="agMeta">—</span></div>
+      <div class="row"><span>5H <b id="ag5h">—</b></span><span class="d" id="ag5hReset"></span></div>
+      <div class="bar seg"><i id="ag5hBar"></i></div>
+      <div class="row"><span>SEMANA <b id="ag7d">—</b></span><span class="d" id="ag7dReset"></span></div>
+      <div class="bar seg"><i id="ag7dBar"></i></div>
+      <div class="row"><span>CRÉDITOS <b id="agCredits">—</b></span><span>TOKENS <b id="agTokens">—</b></span></div>
+    </div>
+    <div class="panel a-docker">
+      <div class="title"><span>DOCKER</span><span id="dockerMeta">—</span></div>
+      <table class="list" id="docker"></table>
+    </div>
+    <div class="panel grow a-gh">
+      <div class="title"><span>GITHUB</span><span id="ghLogin">—</span></div>
+      <div class="row"><span class="big" id="ghNotif">--</span><span>REVIEW <b id="ghReview">—</b> · PR <b id="ghPrs">—</b></span></div>
+      <table class="list" id="ghList" style="margin-top:3px"></table>
+    </div>
+    <div class="panel a-media">
+      <div class="title"><span>AUDIO::STREAM</span><span id="mdPlayer">—</span></div>
+      <div class="md-title" id="mdTitle">sem mídia tocando</div>
+      <div class="row"><span class="d" id="mdArtist"></span><span id="mdTime" class="d"></span></div>
+      <div class="bar"><i id="mdBar"></i></div>
+      <div class="md-ctl">
+        <button data-act="previous" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button>
+        <button data-act="play-pause" aria-label="Tocar ou pausar" id="mdPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14l9-7zM14 5h3v14h-3zM19.5 5h3v14h-3z"/></svg></button>
+        <button data-act="next" aria-label="Próxima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></button>
+      </div>
+      <div class="md-vol off" id="volRow">
+        <button id="volMute" aria-label="Mudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+        <div id="volTrack" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><div class="bar"><i id="volBar"></i></div></div>
+        <span id="volPct">—</span>
+      </div>
+    </div>
+    <div class="panel a-nodes">
+      <div class="title"><span>NODES</span><span>BATERIA · UPTIME</span></div>
+      <div id="nodeList"></div>
+    </div>
+    <div class="panel a-sys">
+      <div class="title"><span>SYS::MAINT</span><span id="sysMeta">—</span></div>
+      <div class="row"><span class="big" id="sysUpd">--<small> upd</small></span><span>SEGURANÇA <b id="sysSec">—</b></span></div>
+      <div class="row"><span>FALHAS <b id="sysFail">—</b></span><span id="sysReboot" class="d"></span></div>
+      <table class="list" id="sysList"></table>
+    </div>
+  </section>
+</div>
+
+<div id="sketchView" class="hide" aria-label="Rascunho">
+  <div class="sk-bar">
+    <button class="pv-btn" id="skBack"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:currentColor;vertical-align:-2px"><path d="M16 4v16L5 12z"/></svg> VOLTAR</button>
+    <span class="logo">RASCUNHO</span>
+    <button class="sk-swatch on" data-color="#00f0ff" style="background:#00f0ff" aria-label="Ciano"></button>
+    <button class="sk-swatch" data-color="#ff2bd6" style="background:#ff2bd6" aria-label="Magenta"></button>
+    <button class="sk-swatch" data-color="#f8e71c" style="background:#f8e71c" aria-label="Amarelo"></button>
+    <button class="sk-swatch" data-color="#f2f6ff" style="background:#f2f6ff" aria-label="Branco"></button>
+    <button class="pv-btn" id="skEraser">BORRACHA</button>
+    <button class="pv-btn" id="skFinger">DEDO: NÃO</button>
+    <span style="flex:1"></span>
+    <button class="pv-btn" id="skGalleryBtn">GALERIA</button>
+    <button class="pv-btn" id="skUndo">DESFAZER</button>
+    <button class="pv-btn" id="skNew">NOVO</button>
+    <button class="pv-btn on" id="skSave">SALVAR</button>
+  </div>
+  <canvas id="skCanvas"></canvas>
+  <div id="skGallery" class="hide" aria-label="Rascunhos salvos"></div>
+  <span id="skMsg" class="d"></span>
+</div>
+
+<div id="quickView" class="hide" aria-label="Atalhos">
+  <div class="pv-head">
+    <button class="pv-btn" id="qkBack"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:currentColor;vertical-align:-2px"><path d="M16 4v16L5 12z"/></svg> VOLTAR</button>
+    <span class="logo">ATALHOS</span>
+  </div>
+  <span class="qk-label">SISTEMA</span>
+  <div class="qk-sys">
+    <button class="pv-btn" data-quick="lock" data-label="BLOQUEAR PC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z"/></svg>BLOQUEAR PC</button>
+    <button class="pv-btn" data-quick="suspend" data-label="SUSPENDER"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>SUSPENDER</button>
+  </div>
+  <span id="qkMsg" class="d"></span>
+  <div class="qk-audio">
+    <span class="qk-label">SAÍDA DE ÁUDIO</span>
+    <div id="qkOutputs"><span class="d">carregando…</span></div>
+  </div>
+</div>
+
+<div id="procView" class="hide" aria-label="Detalhe de processos">
+  <div class="pv-head">
+    <button class="pv-btn" id="pvBack"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:currentColor;vertical-align:-2px"><path d="M16 4v16L5 12z"/></svg> VOLTAR</button>
+    <span class="logo">PROC::INSPECT</span>
+    <span class="d" id="pvTotal"></span>
+    <span class="spacer" style="flex:1"></span>
+    <span class="d">ORDENAR</span>
+    <button class="pv-btn on" data-sort="cpu">CPU</button>
+    <button class="pv-btn" data-sort="mem">MEM</button>
+  </div>
+  <div class="panel pv-list">
+    <table><thead><tr><th style="width:46%">PROCESSO</th><th style="width:18%">PID</th><th class="r" style="width:16%">CPU</th><th class="r" style="width:20%">MEM</th></tr></thead>
+    <tbody id="pvRows"></tbody></table>
+  </div>
+  <div class="panel pv-detail">
+    <div class="title"><span>DETALHE</span><span id="pvUser">—</span></div>
+    <div class="pv-name" id="pvName">selecione um processo</div>
+    <div class="row"><span>PID <b id="pvPid">—</b></span><span>PAI <b id="pvPpid">—</b></span></div>
+    <div class="row"><span>CPU <b id="pvCpu">—</b></span><span>MEM <b id="pvMem">—</b></span></div>
+    <div class="row"><span>ESTADO <b id="pvStatus">—</b></span><span>THREADS <b id="pvThreads">—</b></span></div>
+    <div class="row"><span>RODANDO HÁ <b id="pvAge">—</b></span><span></span></div>
+    <div class="pv-cmd" id="pvCmd"></div>
+    <div id="pvMsg" class="d"></div>
+    <div class="pv-actions">
+      <button class="pv-btn term" data-sig="TERM" disabled>ENCERRAR</button>
+      <button class="pv-btn kill" data-sig="KILL" disabled>MATAR (-9)</button>
+    </div>
+  </div>
+</div>
+
+<div id="alert" class="hide"><div><strong>!! CRITICAL !!</strong><span id="alertText"></span></div></div>
+<div id="attn" class="hide" role="status" aria-live="polite"><div id="attnBox"><strong id="attnTitle">CLAUDE AGUARDANDO</strong><b id="attnText"></b><span id="attnMeta"></span></div></div>
+<div id="tap">TOQUE PARA JACK-IN<small>tela cheia · tela sempre ligada · alertas com vibração</small></div>
+
+<script>
+"use strict";
+const TABLET_QUERY = "(pointer: coarse) and (min-width: 900px) and (orientation: landscape)";
+const forcedLayout = new URLSearchParams(location.search).get("layout");
+function applyLayout() {
+  const tablet = forcedLayout ? forcedLayout === "tablet" : matchMedia(TABLET_QUERY).matches;
+  document.documentElement.classList.toggle("tablet", tablet);
+}
+applyLayout();
+matchMedia(TABLET_QUERY).addEventListener("change", applyLayout);
+const POLL_MS = 1000;
+const HISTORY = 60;
+const SHIFT_EVERY_MS = 60000;
+// Alert rules: fire after SUSTAIN consecutive samples above `on`, clear below `off` (hysteresis).
+const ALERT_RULES = [
+  { key: "cpuTemp", label: "CPU", unit: "°C", on: 90, off: 85, read: (s) => s.temps.cpu },
+  { key: "gpuTemp", label: "GPU", unit: "°C", on: 90, off: 85, read: (s) => s.temps.gpu },
+  { key: "ssdTemp", label: "SSD", unit: "°C", on: 70, off: 65, read: (s) => s.temps.ssd },
+  { key: "ram", label: "RAM", unit: "%", on: 92, off: 88, read: (s) => s.mem.percent },
+];
+const ALERT_SUSTAIN = 5;
+const VIBRATE_COOLDOWN_MS = 60000;
+const VIBRATE_PATTERN = [400, 120, 400, 120, 800];
+
+const $ = (id) => document.getElementById(id);
+const cpuHistory = [], rxHistory = [], txHistory = [];
+const alertState = Object.fromEntries(ALERT_RULES.map((r) => [r.key, { streak: 0, active: false }]));
+let lastVibrate = 0;
+
+const fmtBytes = (n) => {
+  const units = ["B", "K", "M", "G", "T"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
+  return `${n.toFixed(n < 10 && i > 0 ? 1 : 0)}${units[i]}`;
+};
+const fmtRate = (n) => `${fmtBytes(n)}/s`;
+const fmtCount = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
+const fmtUptime = (s) => {
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : `${h}h ${String(m).padStart(2, "0")}m`;
+};
+const heatColor = (pct) => pct >= 85 ? "var(--red)" : pct >= 60 ? "var(--yellow)" : "var(--cyan)";
+const pushCapped = (arr, value) => { arr.push(value); if (arr.length > HISTORY) arr.shift(); };
+
+function rows(table, items, toCells) {
+  table.replaceChildren(...items.map((item) => {
+    const tr = document.createElement("tr");
+    for (const [text, cls, dotCls] of toCells(item)) {
+      const td = document.createElement("td");
+      if (cls) td.className = cls;
+      if (dotCls !== undefined) { const dot = document.createElement("span"); dot.className = `dot ${dotCls}`; td.appendChild(dot); }
+      td.appendChild(document.createTextNode(text));
+      tr.appendChild(td);
+    }
+    return tr;
+  }));
+}
+
+function setTemp(key, value, max) {
+  const label = $(`t${key}`), bar = $(`t${key}Bar`);
+  if (value == null) { label.textContent = "—"; return; }
+  const pct = Math.min(100, (value / max) * 100);
+  label.textContent = `${Math.round(value)}°C`;
+  label.className = pct >= 85 ? "hot" : pct >= 70 ? "warm" : "";
+  bar.style.width = `${pct}%`;
+  bar.style.background = heatColor(pct);
+}
+
+function drawChart(canvas, series) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth;
+  const panel = canvas.parentElement;
+  const titleH = panel.querySelector(".title").offsetHeight;
+  const h = Math.max(panel.clientHeight - titleH - 18, 30);
+  canvas.style.height = `${h}px`;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.strokeStyle = "rgba(0,240,255,.08)"; ctx.lineWidth = 1;
+  for (let y = 0; y <= 4; y += 1) { ctx.beginPath(); ctx.moveTo(0, y * h / 4); ctx.lineTo(w, y * h / 4); ctx.stroke(); }
+  const peak = Math.max(1, ...series.flatMap((s) => s.data));
+  const step = w / (HISTORY - 1);
+  for (const s of series) {
+    if (s.data.length < 2) continue;
+    const x0 = w - (s.data.length - 1) * step;
+    const yOf = (v) => h - (v / (s.max || peak)) * (h - 2) - 1;
+    ctx.beginPath();
+    s.data.forEach((v, i) => (i ? ctx.lineTo(x0 + i * step, yOf(v)) : ctx.moveTo(x0, yOf(v))));
+    ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.shadowColor = s.color; ctx.shadowBlur = 8; ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineTo(w, h); ctx.lineTo(x0, h); ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, s.fill); grad.addColorStop(1, "transparent");
+    ctx.fillStyle = grad; ctx.fill();
+  }
+}
+
+function renderSystem(s) {
+  $("host").textContent = s.host.toUpperCase();
+  $("uptime").textContent = fmtUptime(s.uptime_s);
+  $("cpuPct").innerHTML = `${Math.round(s.cpu.total)}<small>%</small>`;
+  $("cpuPct").className = s.cpu.total >= 85 ? "big hot" : "big";
+  $("cpuMeta").textContent = `${s.cpu.freq_mhz ?? "—"}MHz·${s.cpu.cores.length}T`;
+  $("load").textContent = s.load.map((x) => x.toFixed(1)).join(" ");
+  const cores = $("cores");
+  if (cores.children.length !== s.cpu.cores.length) {
+    cores.style.gridTemplateColumns = `repeat(${s.cpu.cores.length}, 1fr)`;
+    cores.replaceChildren(...s.cpu.cores.map(() => document.createElement("i")));
+  }
+  s.cpu.cores.forEach((v, i) => {
+    cores.children[i].style.height = `${Math.max(4, v)}%`;
+    cores.children[i].style.background = heatColor(v);
+  });
+
+  $("memPct").innerHTML = `${Math.round(s.mem.percent)}<small>%</small>`;
+  $("memMeta").textContent = `${fmtBytes(s.mem.used)}/${fmtBytes(s.mem.total)}`;
+  $("memBar").style.width = `${s.mem.percent}%`;
+  $("memBar").parentElement.style.setProperty("--c", heatColor(s.mem.percent));
+  $("swap").textContent = s.swap.total ? `${Math.round(s.swap.percent)}%` : "OFF";
+  $("diskMeta").textContent = `${fmtBytes(s.disk.used)}/${fmtBytes(s.disk.total)}`;
+  $("diskBar").style.width = `${s.disk.percent}%`;
+  $("diskR").textContent = fmtRate(s.disk.read_bps);
+  $("diskW").textContent = fmtRate(s.disk.write_bps);
+  $("netRx").textContent = fmtRate(s.net.rx_bps);
+  $("netTx").textContent = fmtRate(s.net.tx_bps);
+
+  setTemp("Cpu", s.temps.cpu, 100);
+  setTemp("Gpu", s.temps.gpu, 100);
+  setTemp("Ssd", s.temps.ssd, 80);
+  $("fan").textContent = s.fan_rpm == null ? "FAN —" : `FAN ${s.fan_rpm}`;
+  $("gpu").textContent = s.gpu_busy == null ? "—" : `${s.gpu_busy}%`;
+  $("bat").textContent = s.battery ? `${Math.round(s.battery.percent)}%${s.battery.plugged ? "⚡" : ""}` : "—";
+  lastTopProcs = s.procs;
+  rows($("procs"), s.procs.slice(0, document.documentElement.classList.contains("tablet") ? 8 : 5), (p) => [[p.name], [`${p.cpu.toFixed(1)}% `, "r y"], [`${p.mem_mb}M`, "r d"]]);
+
+  pushCapped(cpuHistory, s.cpu.total);
+  pushCapped(rxHistory, s.net.rx_bps);
+  pushCapped(txHistory, s.net.tx_bps);
+  drawChart($("cpuChart"), [{ data: cpuHistory, max: 100, color: "#00f0ff", fill: "rgba(0,240,255,.25)" }]);
+  drawChart($("netChart"), [
+    { data: rxHistory, color: "#00f0ff", fill: "rgba(0,240,255,.18)" },
+    { data: txHistory, color: "#ff2bd6", fill: "rgba(255,43,214,.15)" },
+  ]);
+}
+
+function renderDocker(dk) {
+  if (!dk) return;
+  if (!dk.ok) { $("dockerMeta").textContent = "OFFLINE"; $("docker").replaceChildren(); return; }
+  $("dockerMeta").textContent = `${dk.running}/${dk.total} UP`;
+  const dotFor = (st) => st === "running" ? "on" : st === "restarting" ? "wait" : st === "dead" ? "err" : "";
+  const limit = document.documentElement.classList.contains("tablet") ? 10 : 4;
+  rows($("docker"), dk.containers.slice(0, limit), (c) => [[c.name, c.state === "running" ? "" : "d", dotFor(c.state)], [c.state.toUpperCase(), "r d"]]);
+}
+
+function renderGithub(gh) {
+  if (!gh) return;
+  if (!gh.ok) { $("ghLogin").textContent = "OFFLINE"; return; }
+  $("ghLogin").textContent = `@${gh.login}`;
+  $("ghNotif").innerHTML = `${gh.notifications}<small> notif</small>`;
+  $("ghReview").textContent = String(gh.review_requests);
+  $("ghPrs").textContent = String(gh.open_prs);
+  const ciDot = { SUCCESS: "on", FAILURE: "err", ERROR: "err", PENDING: "wait", EXPECTED: "wait" };
+  const items = gh.prs.length ? gh.prs : [{ none: true }];
+  rows($("ghList"), items, (p) => p.none
+    ? [["sem PRs abertos", "d"]]
+    : [[`${p.repo}#${p.number} ${p.title}`, "", ciDot[p.ci] ?? ""]]);
+}
+
+function fmtReset(epoch, prefix = "reset ") {
+  if (!epoch) return "";
+  const mins = Math.max(0, Math.round((epoch * 1000 - Date.now()) / 60000));
+  if (mins >= 1440) return `${prefix}${Math.floor(mins / 1440)}d${Math.floor((mins % 1440) / 60)}h`;
+  return `${prefix}${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, "0")}`;
+}
+
+function setLimit(key, limit, id = "cl", prefix = "reset ") {
+  const label = $(`${id}${key}`), bar = $(`${id}${key}Bar`), reset = $(`${id}${key}Reset`);
+  if (!limit) { label.textContent = "—"; label.className = ""; bar.style.width = "0"; reset.textContent = ""; return; }
+  label.textContent = `${Math.round(limit.pct)}%`;
+  label.className = limit.pct >= 90 ? "hot" : limit.pct >= 70 ? "warm" : "";
+  bar.style.width = `${Math.min(100, limit.pct)}%`;
+  bar.parentElement.style.setProperty("--c", heatColor(limit.pct));
+  reset.textContent = fmtReset(limit.resets_at, prefix);
+}
+
+function renderAntigravity(ag) {
+  if (!ag) return;
+  if (!ag.ok) { $("agMeta").textContent = "OFFLINE"; return; }
+  const sessions = ag.active_sessions ? `▶${ag.active_sessions}` : "IDLE";
+  $("agMeta").textContent = ag.model ? `${ag.model} ${sessions}` : sessions;
+  setLimit("5h", ag.limits?.five_hour, "ag");
+  setLimit("7d", ag.limits?.seven_day, "ag");
+  $("agTokens").textContent = fmtCount(ag.tokens_today);
+  $("agCredits").textContent = ag.credits ?? "—";
+}
+
+function renderClaude(cl) {
+  if (!cl) return;
+  if (!cl.ok) { $("clMeta").textContent = "OFFLINE"; return; }
+  const sessions = cl.active_sessions ? `▶${cl.active_sessions}` : "IDLE";
+  $("clMeta").textContent = cl.model ? `${cl.model} ${sessions}` : sessions;
+  setLimit("5h", cl.limits?.five_hour);
+  setLimit("7d", cl.limits?.seven_day);
+  $("clCost").textContent = cl.cost_today != null ? `~$${cl.cost_today.toFixed(2)}` : "—";
+  $("clTokens").textContent = fmtCount(cl.tokens_today);
+}
+
+const fmtClock = (sec) => {
+  if (sec == null || !isFinite(sec)) return "--:--";
+  const s = Math.max(0, Math.floor(sec)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+let mediaState = null;
+
+function renderMedia(md) {
+  if (!md) return;
+  mediaState = md.ok ? md.playing && { ...md.playing, at: Date.now() } : null;
+  const has = Boolean(mediaState);
+  document.querySelectorAll(".md-ctl button").forEach((b) => { b.disabled = !has; });
+  $("mdPlayer").textContent = has ? `${mediaState.player.toUpperCase()} · ${mediaState.status === "Playing" ? "PLAY" : "PAUSE"}` : (md.ok ? "IDLE" : "OFFLINE");
+  $("mdTitle").textContent = has ? (mediaState.title || "—") : "sem mídia tocando";
+  $("mdArtist").textContent = has ? mediaState.artist : "";
+  $("mdPlay").classList.toggle("playing", has && mediaState.status === "Playing");
+  renderVolume(md.volume);
+  tickMedia();
+}
+
+// ---- volume (PipeWire default output) ----
+const VOL_HOLD_MS = 1500;  // ignore polled volume this long after a local change, so the slider does not jump back
+const vol = { dragging: false, lastLocal: 0, inFlight: false, pending: null, sent: null };
+
+function applyVolume(v) {
+  $("volRow").classList.toggle("off", !v);
+  if (!v) { $("volPct").textContent = "—"; return; }
+  const pct = Math.max(0, Math.min(100, v.percent));
+  $("volBar").style.width = `${pct}%`;
+  $("volPct").textContent = v.muted ? "MUDO" : `${v.percent}%`;
+  $("volTrack").setAttribute("aria-valuenow", String(pct));
+  for (const id of ["volMute", "volTrack", "volPct"]) $(id).classList.toggle("muted", v.muted);
+}
+
+function renderVolume(v) {
+  if (vol.dragging || vol.inFlight || Date.now() - vol.lastLocal < VOL_HOLD_MS) return;
+  applyVolume(v);
+}
+
+const VOL_TIMEOUT_MS = 3000;  // a request stuck on a dropped tunnel must not freeze the slider
+async function postVolume(body) {
+  const res = await fetch("/api/volume", { method: "POST", headers: { "X-HUD": "1", "Content-Type": "application/json" },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(VOL_TIMEOUT_MS) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error);
+  return out.volume;
+}
+
+// one request in flight at a time; the newest value waiting replaces older ones
+async function flushVolume() {
+  if (vol.inFlight) return;
+  while (vol.pending !== null) {
+    const percent = vol.pending;
+    vol.pending = null;
+    if (percent === vol.sent) continue;
+    vol.inFlight = true;
+    try {
+      const state = await postVolume({ action: "set", percent });
+      vol.sent = percent;
+      if (!vol.dragging && vol.pending === null) applyVolume(state);
+    } catch (e) { /* link down or wpctl failed; the next poll shows the real volume */ }
+    finally { vol.inFlight = false; vol.lastLocal = Date.now(); }
+  }
+}
+
+function volumeAt(ev) {
+  const rect = $("volTrack").getBoundingClientRect();
+  return Math.round(Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) * 100);
+}
+
+function setVolumeLocal(percent) {
+  vol.lastLocal = Date.now();
+  applyVolume({ percent, muted: false });
+  vol.pending = percent;
+  flushVolume();
+}
+
+$("volTrack").addEventListener("pointerdown", (ev) => {
+  ev.preventDefault(); ev.stopPropagation();
+  try { $("volTrack").setPointerCapture(ev.pointerId); } catch (e) { /* pointer already gone */ }
+  vol.dragging = true;
+  vol.sent = null;  // a new gesture always sends, even the same value (it also unmutes)
+  setVolumeLocal(volumeAt(ev));
+});
+$("volTrack").addEventListener("pointermove", (ev) => { if (vol.dragging) setVolumeLocal(volumeAt(ev)); });
+const endVolumeDrag = (ev) => {
+  if (!vol.dragging) return;
+  vol.dragging = false;
+  setVolumeLocal(volumeAt(ev));
+};
+$("volTrack").addEventListener("pointerup", endVolumeDrag);
+$("volTrack").addEventListener("pointercancel", () => { vol.dragging = false; vol.lastLocal = Date.now(); });
+$("volTrack").addEventListener("click", (ev) => ev.stopPropagation());
+$("volMute").addEventListener("click", async (ev) => {
+  ev.stopPropagation();
+  vol.lastLocal = Date.now();
+  vol.sent = null;
+  try { applyVolume(await postVolume({ action: "mute" })); } catch (e) { /* next poll shows the real state */ }
+  vol.lastLocal = Date.now();
+});
+
+function tickMedia() {
+  const m = mediaState;
+  const time = $("mdTime");
+  if (!m || m.position_s == null) { time.textContent = ""; $("mdBar").style.width = "0"; return; }
+  if (!m.length_s) { time.textContent = "● AO VIVO"; time.className = "m"; $("mdBar").style.width = "0"; return; }
+  time.className = "d";
+  const pos = m.status === "Playing" ? m.position_s + (Date.now() - m.at) / 1000 : m.position_s;
+  const shown = m.length_s ? Math.min(pos, m.length_s) : pos;
+  $("mdTime").textContent = m.length_s ? `${fmtClock(shown)} / ${fmtClock(m.length_s)}` : fmtClock(shown);
+  $("mdBar").style.width = m.length_s ? `${Math.min(100, (shown / m.length_s) * 100)}%` : "0";
+}
+
+async function mediaAction(action) {
+  try {
+    await fetch(`/api/media/${action}`, { method: "POST", headers: { "X-HUD": "1" }, signal: AbortSignal.timeout(5000) });
+  } catch (e) { /* link down; next poll shows the real state */ }
+}
+document.querySelectorAll(".md-ctl button").forEach((b) => b.addEventListener("click", () => mediaAction(b.dataset.act)));
+
+function renderMaint(sys) {
+  if (!sys) return;
+  if (!sys.ok) { $("sysMeta").textContent = "OFFLINE"; return; }
+  $("sysMeta").textContent = `APT · ${new Date(sys.updated * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+  $("sysUpd").innerHTML = `${sys.updates}<small> upd</small>`;
+  $("sysUpd").className = sys.security ? "big warm" : "big";
+  $("sysSec").textContent = String(sys.security);
+  $("sysSec").className = sys.security ? "y" : "";
+  $("sysFail").textContent = String(sys.failed_count);
+  $("sysFail").className = sys.failed_count ? "hot" : "";
+  $("sysReboot").textContent = sys.reboot_required ? "REBOOT PENDENTE" : "";
+  $("sysReboot").className = sys.reboot_required ? "y blink" : "d";
+  const units = sys.failed_units.map((u) => [[u.replace(/\.service$/, ""), "", "err"], ["FALHOU", "r d"]]);
+  const mounts = sys.mounts.map((m) => [[m.mount], [`${fmtBytes(m.free)} livre`, m.percent >= 90 ? "r hot" : "r d"]]);
+  rows($("sysList"), [...units, ...mounts], (r) => r);
+}
+
+// ---- PROC::INSPECT view ----
+const PROC_POLL_MS = 2000;
+const ARM_MS = 6000;
+const pv = { open: false, sort: "cpu", selected: null, list: [], timer: null, armed: null, armTimer: null };
+
+function openProcView(pid) {
+  pv.open = true;
+  pv.selected = pid ?? pv.selected;
+  $("procView").classList.remove("hide");
+  loadProcs();
+}
+
+function closeProcView() {
+  pv.open = false;
+  clearTimeout(pv.timer);
+  disarm();
+  $("procView").classList.add("hide");
+}
+
+async function loadProcs() {
+  clearTimeout(pv.timer);
+  if (!pv.open) return;
+  try {
+    const res = await fetch(`/api/procs?sort=${pv.sort}`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const data = await res.json();
+    pv.list = data.procs;
+    $("pvTotal").textContent = `${data.total} processos · top ${data.procs.length}`;
+    renderProcList();
+  } catch (e) {
+    $("pvMsg").textContent = "sem link com o notebook";
+  } finally {
+    pv.timer = setTimeout(loadProcs, PROC_POLL_MS);
+  }
+}
+
+function renderProcList() {
+  const body = $("pvRows");
+  body.replaceChildren(...pv.list.map((p) => {
+    const tr = document.createElement("tr");
+    tr.dataset.pid = p.pid;
+    if (p.pid === pv.selected) tr.classList.add("sel");
+    if (p.refused) tr.classList.add("locked");
+    for (const [text, cls] of [[p.name, ""], [String(p.pid), "d"], [`${p.cpu.toFixed(1)}%`, "r y"], [`${p.mem_mb}M`, "r"]]) {
+      const td = document.createElement("td");
+      if (cls) td.className = cls;
+      td.textContent = text;
+      tr.appendChild(td);
+    }
+    return tr;
+  }));
+  renderProcDetail();
+}
+
+function fmtAge(epoch) {
+  const s = Math.max(0, Date.now() / 1000 - epoch);
+  if (s < 3600) return `${Math.floor(s / 60)}min`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+  return `${Math.floor(s / 86400)}d${Math.floor((s % 86400) / 3600)}h`;
+}
+
+function renderProcDetail() {
+  const p = pv.list.find((x) => x.pid === pv.selected);
+  const buttons = document.querySelectorAll(".pv-actions .pv-btn");
+  if (!p) {
+    $("pvName").textContent = pv.selected ? "processo saiu do top 40" : "selecione um processo";
+    ["pvPid", "pvPpid", "pvCpu", "pvMem", "pvStatus", "pvThreads", "pvAge", "pvUser"].forEach((id) => { $(id).textContent = "—"; });
+    $("pvCmd").textContent = "";
+    buttons.forEach((b) => { b.disabled = true; });
+    return;
+  }
+  $("pvName").textContent = p.name;
+  $("pvUser").textContent = p.user;
+  $("pvPid").textContent = String(p.pid);
+  $("pvPpid").textContent = String(p.ppid);
+  $("pvCpu").textContent = `${p.cpu.toFixed(1)}%`;
+  $("pvMem").textContent = `${p.mem_mb}M · ${p.mem_pct}%`;
+  $("pvStatus").textContent = p.status.toUpperCase();
+  $("pvThreads").textContent = String(p.threads);
+  $("pvAge").textContent = fmtAge(p.started);
+  $("pvCmd").textContent = p.cmdline || "(linha de comando indisponível)";
+  buttons.forEach((b) => { b.disabled = Boolean(p.refused); });
+  if (p.refused && !pv.armed) { $("pvMsg").textContent = `bloqueado: ${p.refused}`; $("pvMsg").className = "y"; }
+}
+
+function disarm() {
+  clearTimeout(pv.armTimer);
+  pv.armed = null;
+  document.querySelectorAll(".pv-actions .pv-btn").forEach((b) => {
+    b.classList.remove("arm");
+    b.textContent = b.dataset.sig === "TERM" ? "ENCERRAR" : "MATAR (-9)";
+  });
+}
+
+async function onKillButton(btn) {
+  const p = pv.list.find((x) => x.pid === pv.selected);
+  if (!p) return;
+  const sig = btn.dataset.sig;
+  if (pv.armed !== sig) {
+    disarm();
+    pv.armed = sig;
+    btn.classList.add("arm");
+    btn.textContent = "TOQUE DE NOVO";
+    $("pvMsg").textContent = `${sig === "TERM" ? "encerrar" : "matar à força"} ${p.name} (PID ${p.pid})?`;
+    $("pvMsg").className = "y";
+    pv.armTimer = setTimeout(() => { disarm(); $("pvMsg").textContent = ""; }, ARM_MS);
+    return;
+  }
+  disarm();
+  $("pvMsg").textContent = "enviando…";
+  $("pvMsg").className = "d";
+  try {
+    const res = await fetch("/api/proc/kill", {
+      method: "POST",
+      headers: { "X-HUD": "1", "Content-Type": "application/json" },
+      body: JSON.stringify({ pid: p.pid, name: p.name, signal: sig }),
+      signal: AbortSignal.timeout(15000),  // the server waits for the process to exit
+    });
+    const out = await res.json();
+    if (!out.ok) { $("pvMsg").textContent = `recusado: ${out.error}`; $("pvMsg").className = "hot"; return; }
+    $("pvMsg").textContent = out.alive ? `${out.name} ainda vivo, tente MATAR` : `${out.name} (PID ${out.pid}) encerrado`;
+    $("pvMsg").className = out.alive ? "y" : "ok";
+    loadProcs();
+  } catch (e) {
+    $("pvMsg").textContent = "falha de link";
+    $("pvMsg").className = "hot";
+  }
+}
+
+let lastTopProcs = [];
+$("procs").addEventListener("click", (ev) => {
+  const tr = ev.target.closest("tr");
+  const idx = tr ? [...tr.parentElement.children].indexOf(tr) : -1;
+  ev.stopPropagation();
+  openProcView(lastTopProcs[idx]?.pid);
+});
+document.querySelector(".a-proc").addEventListener("click", () => openProcView());
+$("pvBack").addEventListener("click", closeProcView);
+$("pvRows").addEventListener("click", (ev) => {
+  const tr = ev.target.closest("tr");
+  if (!tr) return;
+  pv.selected = Number(tr.dataset.pid);
+  disarm();
+  $("pvMsg").textContent = "";
+  renderProcList();
+});
+document.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
+  pv.sort = b.dataset.sort;
+  document.querySelectorAll("[data-sort]").forEach((x) => x.classList.toggle("on", x === b));
+  loadProcs();
+}));
+document.querySelectorAll(".pv-actions .pv-btn").forEach((b) => b.addEventListener("click", () => onKillButton(b)));
+
+const VOLT_HOT = 3.6;   // the worn tablet battery browned out near 3.5 V
+const VOLT_WARM = 3.7;
+function renderNodes(nd) {
+  if (!nd || !nd.ok) return;
+  const box = $("nodeList");
+  box.replaceChildren(...nd.nodes.map((n) => {
+    const el = document.createElement("div");
+    el.className = "node";
+    const head = document.createElement("div");
+    head.className = "row";
+    const name = document.createElement("span");
+    const dot = document.createElement("span");
+    dot.className = `dot ${n.online ? "on" : "err"}`;
+    name.append(dot, n.name);
+    const state = document.createElement("span");
+    if (!n.online) {
+      state.textContent = "OFFLINE";
+      state.className = "d";
+      head.append(name, state);
+      el.append(head);
+      return el;
+    }
+    const charging = n.status === "CHARGING" || n.status === "FULL";
+    state.textContent = `${charging ? "⚡" : "▼"}${n.current_ma ?? "?"}mA · ${fmtUptime(n.uptime_s)}`;
+    state.className = "d";
+    head.append(name, state);
+    const bar = document.createElement("div");
+    bar.className = "bar seg";
+    const fill = document.createElement("i");
+    fill.style.width = `${n.capacity ?? 0}%`;
+    bar.style.setProperty("--c", n.capacity != null && n.capacity < 20 ? "var(--red)" : "var(--green)");
+    bar.append(fill);
+    const meta = document.createElement("div");
+    meta.className = "row";
+    const pct = document.createElement("span");
+    pct.append(`${Math.round(n.capacity ?? 0)}%  `);
+    const volt = document.createElement("b");
+    volt.textContent = n.volt != null ? `${n.volt.toFixed(2)}V` : "—";
+    volt.className = n.volt == null ? "" : n.volt < VOLT_HOT ? "hot" : n.volt < VOLT_WARM ? "warm" : "";
+    pct.append(volt);
+    const temp = document.createElement("span");
+    temp.textContent = n.temp != null ? `${n.temp.toFixed(1)}°C` : "";
+    temp.className = n.temp != null && n.temp >= 42 ? "warm" : "";
+    meta.append(pct, temp);
+    el.append(head, bar, meta);
+    return el;
+  }));
+}
+
+// ---- ATALHOS (lock, suspend, audio output) ----
+function qkSetMsg(text, cls = "d") { $("qkMsg").textContent = text; $("qkMsg").className = cls; }
+
+function qkDisarm() {
+  document.querySelectorAll("[data-quick]").forEach((b) => {
+    b.classList.remove("arm");
+    delete b.dataset.armed;
+    b.lastChild.textContent = b.dataset.label;
+  });
+}
+
+function outputLabel(o) {
+  if (/hdmi/i.test(o.label)) return "HDMI";
+  if (/bluez|bluetooth/i.test(o.name)) return "BLUETOOTH";
+  if (/anal/i.test(o.label)) return "ANALÓGICO · fone / caixa";
+  return o.label;
+}
+
+function renderOutputs(outputs) {
+  const box = $("qkOutputs");
+  box.replaceChildren();
+  if (!outputs.length) { box.innerHTML = '<span class="d">nenhuma saída encontrada</span>'; return; }
+  for (const o of outputs) {
+    const b = document.createElement("button");
+    b.className = o.default ? "pv-btn on" : "pv-btn";
+    b.textContent = outputLabel(o);
+    const small = document.createElement("small");
+    small.textContent = o.default ? `em uso · ${o.label}` : o.label;
+    b.append(small);
+    b.addEventListener("click", () => chooseOutput(o));
+    box.append(b);
+  }
+}
+
+async function loadOutputs() {
+  try {
+    const out = await (await fetch("/api/audio/outputs", { cache: "no-store", signal: AbortSignal.timeout(5000) })).json();
+    if (!out.ok) throw new Error(out.error);
+    renderOutputs(out.outputs);
+  } catch (e) {
+    $("qkOutputs").innerHTML = '<span class="hot">não deu para listar as saídas</span>';
+  }
+}
+
+async function postQuick(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "X-HUD": "1", "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}), signal: AbortSignal.timeout(8000) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error);
+  return out;
+}
+
+async function chooseOutput(o) {
+  if (o.default) return;
+  qkSetMsg(`trocando para ${outputLabel(o)}…`);
+  try {
+    renderOutputs((await postQuick("/api/audio/output", { name: o.name })).outputs);
+    qkSetMsg(`saída: ${outputLabel(o)}`, "ok");
+  } catch (e) {
+    qkSetMsg(`falhou: ${e.message || "sem link"}`, "hot");
+    loadOutputs();
+  }
+}
+
+function closeQuick() { $("quickView").classList.add("hide"); qkDisarm(); }
+
+function openQuick() {
+  qkDisarm();
+  qkSetMsg("");
+  $("quickView").classList.remove("hide");
+  loadOutputs();
+}
+
+document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", async () => {
+  if (!b.dataset.armed) {
+    qkDisarm();
+    b.dataset.armed = "1";
+    b.classList.add("arm");
+    b.lastChild.textContent = "CONFIRMA?";
+    setTimeout(() => { if (b.dataset.armed) qkDisarm(); }, ARM_MS);
+    return;
+  }
+  qkDisarm();
+  const action = b.dataset.quick;
+  qkSetMsg(action === "lock" ? "bloqueando…" : "suspendendo em 1 s…");
+  try {
+    await postQuick(`/api/quick/${action}`);
+    closeQuick();  // the tablet screen goes off next; it should wake on the main HUD
+  } catch (e) {
+    qkSetMsg(`falhou: ${e.message || "sem link"}`, "hot");
+  }
+}));
+$("quickBtn").addEventListener("click", (ev) => { ev.stopPropagation(); openQuick(); });
+$("qkBack").addEventListener("click", closeQuick);
+
+// ---- RASCUNHO (sketch pad) ----
+const SK_SCALE = Math.min(window.devicePixelRatio || 1, 2);  // native screen pixels: sharp, never oversized
+const SK_BASE_WIDTH = 3.2;   // stroke width in CSS px at mid pressure
+const SK_ERASER_WIDTH = 28;
+const SK_BG = "#0a0d14";
+// base: a saved sketch opened from the GALERIA, drawn under the strokes; DESFAZER never removes it
+const sk = { strokes: [], current: null, color: "#00f0ff", eraser: false, finger: false, dirty: false, base: null };
+const skCanvas = $("skCanvas");
+// desynchronized: low-latency canvas that skips the compositor wait (Chrome on Android)
+const skCtx = skCanvas.getContext("2d", { alpha: false, desynchronized: true });
+
+function skResize() {
+  const rect = skCanvas.getBoundingClientRect();
+  skCanvas.width = Math.round(rect.width * SK_SCALE);
+  skCanvas.height = Math.round(rect.height * SK_SCALE);
+  skRedraw();
+}
+
+function skDrawSegment(stroke, a, b) {
+  skCtx.lineCap = "round";
+  skCtx.lineJoin = "round";
+  skCtx.strokeStyle = stroke.erase ? SK_BG : stroke.color;
+  const w = stroke.erase ? SK_ERASER_WIDTH : SK_BASE_WIDTH * (0.35 + 1.3 * b.p);
+  skCtx.lineWidth = w * SK_SCALE;
+  skCtx.beginPath();
+  skCtx.moveTo(a.x * SK_SCALE, a.y * SK_SCALE);
+  skCtx.lineTo(b.x * SK_SCALE, b.y * SK_SCALE);
+  skCtx.stroke();
+}
+
+function skRedraw() {
+  skCtx.fillStyle = SK_BG;
+  skCtx.fillRect(0, 0, skCanvas.width, skCanvas.height);
+  if (sk.base) {
+    const img = sk.base;
+    const scale = Math.min(skCanvas.width / img.naturalWidth, skCanvas.height / img.naturalHeight);
+    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+    skCtx.drawImage(img, (skCanvas.width - w) / 2, (skCanvas.height - h) / 2, w, h);
+  }
+  for (const stroke of sk.strokes) {
+    for (let i = 1; i < stroke.pts.length; i += 1) skDrawSegment(stroke, stroke.pts[i - 1], stroke.pts[i]);
+    if (stroke.pts.length === 1) skDrawSegment(stroke, stroke.pts[0], stroke.pts[0]);
+  }
+}
+
+function skPoint(ev) {
+  const rect = skCanvas.getBoundingClientRect();
+  const pressure = ev.pointerType === "pen" ? ev.pressure : 0.5;
+  return { x: ev.clientX - rect.left, y: ev.clientY - rect.top, p: pressure || 0.5 };
+}
+
+function skAccepts(ev) {
+  return ev.pointerType === "pen" || ev.pointerType === "mouse" || sk.finger;
+}
+
+skCanvas.addEventListener("pointerdown", (ev) => {
+  if (!skAccepts(ev)) return;
+  ev.preventDefault();
+  try { skCanvas.setPointerCapture(ev.pointerId); } catch (e) { /* pointer already gone */ }
+  // S Pen side button (or right mouse) erases while held
+  const erase = sk.eraser || (ev.buttons & 2) === 2 || (ev.buttons & 32) === 32;
+  sk.current = { color: sk.color, erase, pts: [skPoint(ev)], id: ev.pointerId };
+  sk.strokes.push(sk.current);
+  skDrawSegment(sk.current, sk.current.pts[0], sk.current.pts[0]);
+  sk.dirty = true;
+});
+
+skCanvas.addEventListener("pointermove", (ev) => {
+  const stroke = sk.current;
+  if (!stroke || ev.pointerId !== stroke.id) return;
+  const events = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [ev];
+  for (const e of (events.length ? events : [ev])) {
+    const pt = skPoint(e);
+    skDrawSegment(stroke, stroke.pts[stroke.pts.length - 1], pt);
+    stroke.pts.push(pt);
+  }
+});
+
+const skEnd = (ev) => { if (sk.current && ev.pointerId === sk.current.id) sk.current = null; };
+skCanvas.addEventListener("pointerup", skEnd);
+skCanvas.addEventListener("pointercancel", skEnd);
+
+function skSetMsg(text, cls = "d") { $("skMsg").textContent = text; $("skMsg").className = cls; }
+
+function openSketch() {
+  document.documentElement.classList.add("sketching");
+  $("sketchView").classList.remove("hide");
+  skResize();
+}
+
+$("sketchBtn").addEventListener("click", (ev) => { ev.stopPropagation(); openSketch(); });
+$("skBack").addEventListener("click", () => {
+  if (!$("skGallery").classList.contains("hide")) skShowGallery(false);
+  $("sketchView").classList.add("hide");
+  document.documentElement.classList.remove("sketching");  // the paused poll loop picks up within POLL_MS
+});
+document.querySelectorAll(".sk-swatch").forEach((b) => b.addEventListener("click", () => {
+  sk.color = b.dataset.color;
+  sk.eraser = false;
+  $("skEraser").classList.remove("on");
+  document.querySelectorAll(".sk-swatch").forEach((x) => x.classList.toggle("on", x === b));
+}));
+$("skEraser").addEventListener("click", () => {
+  sk.eraser = !sk.eraser;
+  $("skEraser").classList.toggle("on", sk.eraser);
+});
+$("skFinger").addEventListener("click", () => {
+  sk.finger = !sk.finger;
+  $("skFinger").textContent = sk.finger ? "DEDO: SIM" : "DEDO: NÃO";
+  $("skFinger").classList.toggle("on", sk.finger);
+});
+$("skUndo").addEventListener("click", () => { if (sk.strokes.pop()) { sk.dirty = true; skRedraw(); } });
+
+// ---- GALERIA: saved sketches from ~/Notas, opened as the base layer ----
+function skShowGallery(show) {
+  $("skGallery").classList.toggle("hide", !show);
+  $("skCanvas").classList.toggle("hide", show);
+  $("skGalleryBtn").textContent = show ? "QUADRO" : "GALERIA";
+  $("skGalleryBtn").classList.toggle("on", show);
+  for (const id of ["skUndo", "skNew", "skSave", "skEraser"]) $(id).disabled = show;
+  if (show) { loadGallery(); return; }
+  $("skGallery").replaceChildren();  // drop the decoded thumbnails: the tablet has 2 GB of RAM
+  skResize();
+}
+
+function galleryCaption(name) {
+  const m = name.match(/rascunho-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/);
+  return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}:${m[6]}` : name;
+}
+
+async function loadGallery() {
+  const grid = $("skGallery");
+  grid.innerHTML = '<span class="d sk-empty">carregando…</span>';
+  try {
+    const out = await (await fetch("/api/sketches", { cache: "no-store", signal: AbortSignal.timeout(5000) })).json();
+    grid.replaceChildren();
+    if (!out.sketches.length) { grid.innerHTML = '<span class="d sk-empty">nenhum rascunho salvo em ~/Notas</span>'; return; }
+    for (const item of out.sketches) {
+      const b = document.createElement("button");
+      b.className = "sk-item";
+      const img = document.createElement("img");
+      img.loading = "lazy"; img.decoding = "async"; img.alt = "";
+      img.src = `/api/sketch/${encodeURIComponent(item.name)}`;
+      const caption = document.createElement("span");
+      caption.textContent = galleryCaption(item.name);
+      b.append(img, caption);
+      b.addEventListener("click", () => openFromGallery(item.name, b, caption));
+      grid.append(b);
+    }
+  } catch (e) {
+    grid.innerHTML = '<span class="hot sk-empty">não deu para listar os rascunhos</span>';
+  }
+}
+
+async function openFromGallery(name, button, caption) {
+  // opening replaces the current drawing: an unsaved one needs a second tap, like NOVO
+  if (sk.dirty && sk.strokes.length && !button.dataset.armed) {
+    document.querySelectorAll(".sk-item.arm").forEach((x) => { x.classList.remove("arm"); delete x.dataset.armed; });
+    button.dataset.armed = "1";
+    button.classList.add("arm");
+    caption.textContent = "NÃO SALVO · TOQUE DE NOVO";
+    setTimeout(() => {
+      if (!button.isConnected) return;
+      button.classList.remove("arm"); delete button.dataset.armed; caption.textContent = galleryCaption(name);
+    }, ARM_MS);
+    return;
+  }
+  skSetMsg("abrindo…");
+  const img = new Image();
+  img.src = `/api/sketch/${encodeURIComponent(name)}`;
+  try {
+    await img.decode();
+  } catch (e) {
+    skSetMsg("não deu para abrir esse rascunho", "hot");
+    return;
+  }
+  sk.base = img; sk.strokes = []; sk.dirty = false;
+  skShowGallery(false);
+  skSetMsg(`${galleryCaption(name)} aberto · ao salvar vira um arquivo novo`);
+}
+
+$("skGalleryBtn").addEventListener("click", () => skShowGallery($("skGallery").classList.contains("hide")));
+
+// NOVO: a saved drawing clears at once; an unsaved one needs a second tap
+function skDisarmNew() { delete $("skNew").dataset.armed; $("skNew").textContent = "NOVO"; }
+$("skNew").addEventListener("click", () => {
+  if (!sk.strokes.length && !sk.base) return;
+  if (sk.dirty && !$("skNew").dataset.armed) {
+    $("skNew").dataset.armed = "1"; $("skNew").textContent = "NÃO SALVO · DESCARTAR?";
+    setTimeout(skDisarmNew, ARM_MS);
+    return;
+  }
+  sk.strokes = []; sk.base = null; sk.dirty = false; skRedraw(); skDisarmNew();
+  skSetMsg("novo desenho");
+});
+$("skSave").addEventListener("click", () => {
+  if (!sk.strokes.length) { skSetMsg("nada para salvar", "y"); return; }
+  $("skSave").disabled = true;  // a second tap while sending would save a duplicate
+  skSetMsg("salvando…");
+  skCanvas.toBlob(async (blob) => {
+    try {
+      if (!blob) throw new Error("não foi possível gerar a imagem");
+      const res = await fetch("/api/sketch", { method: "POST", headers: { "X-HUD": "1", "Content-Type": "image/png" }, body: blob,
+        signal: AbortSignal.timeout(30000) });
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error);
+      sk.dirty = false;
+      skSetMsg(sk.base ? `salvo como novo: ${out.path} · o original fica` : `salvo: ${out.path}`, "ok");
+    } catch (e) {
+      skSetMsg(`falhou: ${e.message || "sem link"}`, "hot");
+    } finally {
+      $("skSave").disabled = !$("skGallery").classList.contains("hide");
+    }
+  }, "image/png");
+});
+window.addEventListener("resize", () => { if (!$("sketchView").classList.contains("hide")) skResize(); });
+
+function checkAlerts(s) {
+  const firing = [];
+  for (const rule of ALERT_RULES) {
+    const value = rule.read(s);
+    const st = alertState[rule.key];
+    if (value == null) continue;
+    if (value >= rule.on) st.streak += 1; else st.streak = 0;
+    if (st.streak >= ALERT_SUSTAIN) st.active = true;
+    if (value < rule.off) st.active = false;
+    if (st.active) firing.push(`${rule.label} ${Math.round(value)}${rule.unit}`);
+  }
+  $("alert").classList.toggle("hide", firing.length === 0);
+  $("alertText").textContent = firing.join(" · ");
+  if (firing.length && Date.now() - lastVibrate > VIBRATE_COOLDOWN_MS) {
+    lastVibrate = Date.now();
+    try { navigator.vibrate(VIBRATE_PATTERN); } catch (e) { /* vibration unavailable */ }
+  }
+}
+
+// ---- agent waiting (hook state from claude_attention.py and agy_attention.py) ----
+const ATTN_TEXT = { permission: "precisa de permissão", question: "fez uma pergunta", done: "terminou · aguardando você" };
+const ATTN_AGENT = { claude: "CLAUDE", antigravity: "ANTIGRAVITY" };
+const ATTN_TITLE = { permission: (n) => `!! ${n} · PERMISSÃO !!`, question: (n) => `!! ${n} · PERGUNTA !!`, done: (n) => `${n} · PRONTO` };
+let attnShown = [];  // {id, at} of the sessions behind the alarm on screen
+const attnDismissed = new Set();  // "session:at": a newer event of the same session shows again
+
+function attnKey(s) { return `${s.id}:${s.at}`; }
+
+function attnAgo(seconds) {
+  if (seconds < 60) return "agora";
+  if (seconds < 3600) return `há ${Math.floor(seconds / 60)} min`;
+  return `há ${Math.floor(seconds / 3600)} h`;
+}
+
+function renderAttention(a) {
+  const banner = $("attn");
+  const sessions = a && a.ok ? a.sessions : [];
+  if (a && a.ok) {  // the server drops dismissed entries; forget their keys too
+    const live = new Set(sessions.map(attnKey));
+    for (const key of attnDismissed) if (!live.has(key)) attnDismissed.delete(key);
+  }
+  const list = sessions.filter((s) => ATTN_TEXT[s.state] && !attnDismissed.has(attnKey(s)));
+  if (!list.length) { banner.className = "hide"; attnShown = []; return; }
+  const top = list[0];
+  const tool = top.state === "permission" && /use (\w+)/.exec(top.message || "");
+  banner.className = top.state;
+  $("attnTitle").textContent = ATTN_TITLE[top.state](ATTN_AGENT[top.agent] || "CLAUDE");
+  const reason = top.message && top.state === "done" ? top.message : ATTN_TEXT[top.state];
+  $("attnText").textContent = `${top.project} — ${reason}${tool ? ` · ${tool[1]}` : ""}`;
+  const others = list.length - 1;
+  const more = others ? `+${others} ${others > 1 ? "sessões" : "sessão"} · ` : "";
+  $("attnMeta").textContent = `${more}${attnAgo(Date.now() / 1000 - top.at)} · toque para dispensar`;
+  attnShown = list.slice(0, 50).map((s) => ({ id: s.id, at: s.at }));
+}
+
+$("attnBox").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  for (const s of attnShown) attnDismissed.add(attnKey(s));
+  $("attn").className = "hide";
+  // remove them on the laptop too, so a reload or the other screen does not show them again
+  fetch("/api/attention/dismiss", { method: "POST", headers: { "Content-Type": "application/json", "X-HUD": "1" },
+    body: JSON.stringify({ items: attnShown }), signal: AbortSignal.timeout(3000) }).catch(() => {});
+});
+
+function setLink(ok) {
+  const link = $("link");
+  link.className = ok ? "tag ok" : "tag bad blink";
+  link.textContent = ok ? "LINK OK" : "NO LINK";
+}
+
+// a frozen tunnel can leave a request hanging for ~90 s; give up sooner and show NO LINK
+const STATS_TIMEOUT_MS = 4000;
+
+async function poll() {
+  // the HUD is hidden while sketching; pause polling so the CPU goes to the pen
+  if (document.documentElement.classList.contains("sketching")) { setTimeout(poll, POLL_MS); return; }
+  try {
+    const res = await fetch("/api/stats", { cache: "no-store", signal: AbortSignal.timeout(STATS_TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const stats = await res.json();
+    if (stats.cpu) {
+      renderSystem(stats);
+      checkAlerts(stats);
+      setLink(true);
+    }
+    renderDocker(stats.docker);
+    renderGithub(stats.github);
+    renderClaude(stats.claude);
+    renderAntigravity(stats.antigravity);
+    renderAttention(stats.attention);
+    renderMedia(stats.media);
+    renderMaint(stats.maint);
+    renderNodes(stats.nodes);
+  } catch (err) {
+    setLink(false);
+  } finally {
+    setTimeout(poll, POLL_MS);
+  }
+}
+
+const tick = () => { $("clock").textContent = new Date().toLocaleTimeString("pt-BR", { hour12: false }); };
+
+// OLED burn-in guard: nudge the whole HUD a few pixels every minute.
+function shiftPixels() {
+  const dx = Math.round(Math.random() * 6 - 3), dy = Math.round(Math.random() * 6 - 3);
+  $("hud").style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+function glitchLogo() {
+  const logo = $("logo");
+  logo.classList.remove("glitch"); void logo.offsetWidth; logo.classList.add("glitch");
+  setTimeout(glitchLogo, 4000 + Math.random() * 9000);
+}
+
+let wakeLock = null;
+async function jackIn() {
+  $("tap").classList.add("hide");
+  try { navigator.vibrate(60); } catch (e) { /* vibration unavailable */ }
+  try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch (e) { /* not supported */ }
+  try { await screen.orientation.lock("landscape"); } catch (e) { /* not supported */ }
+  try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) { /* not supported */ }
+}
+// Chrome leaves fullscreen when the screen turns off, and fullscreen needs a real touch to
+// come back: show the JACK-IN overlay again so one tap (ours, or the laptop's) restores it.
+function needRejack() {
+  if (wakeLock !== null && !document.fullscreenElement) $("tap").classList.remove("hide");
+}
+document.addEventListener("fullscreenchange", needRejack);
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || wakeLock === null) return;
+  try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) { /* not supported */ }
+  needRejack();
+});
+$("tap").addEventListener("click", jackIn);
+
+// Test hook: open /#alert-test to preview the alarm overlay and vibration.
+if (location.hash === "#alert-test" || new URLSearchParams(location.search).has("alert-test")) {
+  ALERT_RULES.forEach((r) => { r.on = 0; r.off = -1; });
+}
+
+tick(); setInterval(tick, 1000);
+setInterval(shiftPixels, SHIFT_EVERY_MS);
+glitchLogo();
+poll();
+</script>
+</body>
+</html>
