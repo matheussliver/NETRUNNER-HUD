@@ -2,7 +2,7 @@
 Description=Moto Z2 HUD - laptop stats server (localhost:9100)
 
 [Service]
-ExecStart=/usr/bin/python3 %h/moto-z2-lineage/hud/hud_server.py
+ExecStart=/usr/bin/python3 %h/NETRUNNER-HUD/hud_server.py
 Restart=always
 RestartSec=3
 
