@@ -1,4 +1,4 @@
-"""ATALHOS: audio output switching, lock and suspend. No test runs a real command."""
+"""ATALHOS: audio output switching, lock, suspend, reboot and power off. No test runs a real command."""
 import subprocess
 import unittest
 from unittest import mock
@@ -78,6 +78,17 @@ class QuickActionTest(unittest.TestCase):
             fn(*timer.call_args.kwargs["args"])
         self.assertEqual(run.call_args.args[0], ["systemctl", "suspend"])
 
+    def test_reboot_and_poweroff_are_deferred_too(self):
+        for action, args in (("reboot", ["systemctl", "reboot"]), ("poweroff", ["systemctl", "poweroff"])):
+            with self.subTest(action=action), mock.patch.object(hud_quick.threading, "Timer") as timer, \
+                    mock.patch.object(hud_quick.subprocess, "run") as run:
+                hud_quick.quick_action(action)
+
+            run.assert_not_called()
+            self.assertEqual(timer.call_args.args[0], hud_quick.SUSPEND_DELAY_S)
+            self.assertEqual(timer.call_args.kwargs["args"], (args,))
+            timer.return_value.start.assert_called_once_with()
+
     def test_deferred_failure_is_logged_not_raised(self):
         with mock.patch.object(hud_quick.subprocess, "run", side_effect=OSError("no systemctl")), \
                 mock.patch("builtins.print") as log:
@@ -87,7 +98,7 @@ class QuickActionTest(unittest.TestCase):
 
     def test_unknown_action_runs_nothing(self):
         with mock.patch.object(hud_quick.subprocess, "run") as run, mock.patch.object(hud_quick.threading, "Timer") as timer:
-            for action in ("shutdown", "", None):
+            for action in ("shutdown", "halt", "", None):
                 with self.subTest(action=action), self.assertRaises(ValueError):
                     hud_quick.quick_action(action)
 

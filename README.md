@@ -24,7 +24,7 @@ O servidor é Python puro, roda no notebook e escuta só em `127.0.0.1`. O table
 
 Só no layout de tablet:
 
-- **ATALHOS**: bloquear ou suspender o PC (pedem um segundo toque) e trocar a saída de áudio.
+- **ATALHOS**: bloquear, suspender, reiniciar ou desligar o PC (pedem um segundo toque) e trocar a saída de áudio.
 - **RASCUNHO**: bloco de desenho para caneta, com pressão e borracha. Salva PNG em `~/Notas` e tem uma galeria para continuar desenhos antigos.
 - **Alarme dos agentes**: um aviso no meio da tela quando uma sessão do Claude Code pede permissão, faz uma pergunta ou termina, ou quando uma conversa do Antigravity termina. Um toque dispensa.
 - **Tela que acompanha o PC**: o tablet apaga quando o notebook bloqueia ou suspende e acende ao desbloquear. Se um agente precisar de você com o PC bloqueado, acende por 2 minutos.
@@ -166,7 +166,7 @@ Os testes não tocam em processos, arquivos nem configurações reais: usam past
 | `hud_system.py` | mídia (MPRIS), volume e saídas de áudio (PipeWire), manutenção |
 | `hud_kill.py` | detalhes de processos e encerramento com travas |
 | `hud_nodes.py` | bateria e tempo ligado dos aparelhos via SSH |
-| `hud_quick.py` | atalhos de bloquear e suspender |
+| `hud_quick.py` | atalhos de bloquear, suspender, reiniciar e desligar |
 | `hud_screen.py` | tela do tablet junto com o bloqueio do PC |
 | `hud_attention.py` | lê o estado dos agentes para o alarme |
 | `claude_attention.py`, `agy_attention.py` | hooks do Claude Code e do Antigravity |

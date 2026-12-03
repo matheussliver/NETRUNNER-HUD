@@ -1,7 +1,8 @@
-"""ATALHOS: lock or suspend the laptop from the tablet.
+"""ATALHOS: lock, suspend, reboot or power off the laptop from the tablet.
 
-Lock runs at once and reports failure to the tablet. Suspend waits a second so the
-HTTP reply reaches the tablet before Wi-Fi goes down; its failure can only be logged.
+Lock runs at once and reports failure to the tablet. Suspend, reboot and power off wait
+a second so the HTTP reply reaches the tablet before the laptop goes away; their
+failure can only be logged.
 """
 import subprocess
 import threading
@@ -9,7 +10,10 @@ import threading
 QUICK_COMMANDS = {
     "lock": ["cinnamon-screensaver-command", "--lock"],
     "suspend": ["systemctl", "suspend"],
+    "reboot": ["systemctl", "reboot"],
+    "poweroff": ["systemctl", "poweroff"],
 }
+DEFERRED = frozenset({"suspend", "reboot", "poweroff"})
 SUSPEND_DELAY_S = 1.0
 CMD_TIMEOUT_S = 10
 
@@ -33,7 +37,7 @@ def quick_action(action):
     args = QUICK_COMMANDS.get(action) if isinstance(action, str) else None
     if args is None:
         raise ValueError(f"unknown quick action: {action}")
-    if action == "suspend":
+    if action in DEFERRED:
         threading.Timer(SUSPEND_DELAY_S, _run_logged, args=(args,)).start()
         return
     _run(args)
