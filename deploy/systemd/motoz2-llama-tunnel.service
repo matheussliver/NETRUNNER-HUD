@@ -1,0 +1,11 @@
+[Unit]
+Description=Tunnel: llama-server on the Moto Z2 -> http://127.0.0.1:18080 on the laptop (encrypted, key never crosses the Wi-Fi in clear)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=8 -L 127.0.0.1:18080:127.0.0.1:8080 motoz2
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

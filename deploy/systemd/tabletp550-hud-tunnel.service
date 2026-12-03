@@ -1,0 +1,12 @@
+[Unit]
+Description=Reverse tunnel: laptop HUD + Weylus -> Galaxy Tab A (SM-P550)
+After=network-online.target motoz2-hud.service
+Wants=motoz2-hud.service
+
+[Service]
+ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=6 -o ConnectTimeout=8 -R 127.0.0.1:9100:127.0.0.1:9100 -R 127.0.0.1:1701:127.0.0.1:1701 -R 127.0.0.1:9001:127.0.0.1:9001 tabletp550
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
