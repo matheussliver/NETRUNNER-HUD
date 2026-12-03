@@ -4,6 +4,10 @@ Painel cyberpunk que mostra o estado de um notebook Linux numa segunda tela, de 
 
 O servidor é Python puro, roda no notebook e escuta só em `127.0.0.1`. O tablet chega até ele por um túnel SSH reverso e abre a página no Chrome em tela cheia. Também dá para usar só no navegador do próprio notebook.
 
+![NETRUNNER//HUD no layout de tablet](docs/screenshot.png)
+
+<sub>Captura com dados de demonstração.</sub>
+
 ## O que aparece
 
 | Painel | O que mostra |
@@ -171,3 +175,7 @@ Os testes não tocam em processos, arquivos nem configurações reais: usam past
 | `deploy/systemd/` | serviços de usuário: o servidor, o túnel para o tablet e um túnel opcional para um llama-server remoto |
 | `deploy/tablet/` | scripts opcionais do Magisk e o túnel de adb |
 | `tests/` | testes automatizados |
+
+## Licença
+
+Código sob a licença [MIT](LICENSE). As fontes Orbitron e Share Tech Mono são distribuídas sob a SIL Open Font License 1.1; os textos estão em `fonts/OFL-orbitron.txt` e `fonts/OFL-sharetechmono.txt`.
