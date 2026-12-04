@@ -102,8 +102,14 @@ class IntegrationsTest(unittest.TestCase):
 
         self.assertEqual(thread.call_count, len(feeds._feeds))
         self.assertEqual(set(feeds.snapshot()), {"docker", "github", "claude", "media", "maint", "nodes", "attention",
-                                                  "antigravity"})
+                                                  "antigravity", "privacy"})
 
+
+
+class PrivacyFeedTest(unittest.TestCase):
+    def test_reports_mic_and_camera_state(self):
+        with mock.patch.object(hud_integrations.hud_privacy, "status", return_value={"mic_muted": True, "camera": "off"}):
+            self.assertEqual(hud_integrations.privacy_refresh(), {"ok": True, "mic_muted": True, "camera": "off"})
 
 if __name__ == "__main__":
     unittest.main()

@@ -440,6 +440,31 @@ class LauncherRoutesTest(ServerTest):
                 self.assertEqual(status, 404)
 
 
+class PrivacyRoutesTest(ServerTest):
+    def test_status_needs_no_header(self):
+        with mock.patch.object(hud_server, "privacy_status", return_value={"mic_muted": False, "camera": "on"}):
+            status, body, _ = self.request("GET", "/api/privacy")
+
+        self.assertEqual((status, json.loads(body)), (200, {"ok": True, "mic_muted": False, "camera": "on"}))
+
+    def test_toggle_passes_the_body_and_needs_the_header(self):
+        with mock.patch.object(hud_server, "privacy_apply", return_value={"mic_muted": True, "camera": "on"}) as apply:
+            ok, body = self.post_json("/api/privacy", {"device": "mic", "off": True})
+            no_header, _ = self.post_json("/api/privacy", {"device": "camera", "off": True}, hud=False)
+
+        self.assertEqual((ok, body, no_header), (200, {"ok": True, "mic_muted": True, "camera": "on"}, 403))
+        apply.assert_called_once_with({"device": "mic", "off": True})
+
+    def test_toggle_errors(self):
+        with mock.patch.object(hud_server, "privacy_apply", side_effect=ValueError("bad request")):
+            bad, _ = self.post_json("/api/privacy", {"device": "speaker"})
+        with mock.patch.object(hud_server, "privacy_apply", side_effect=RuntimeError("falta a regra sudo da câmera")):
+            failed, body = self.post_json("/api/privacy", {"device": "camera", "off": True})
+
+        self.assertEqual((bad, failed), (400, 409))
+        self.assertIn("regra sudo", body["error"])
+
+
 class OtherRoutesTest(ServerTest):
     def test_media_requires_known_action_and_header(self):
         with mock.patch.object(hud_server, "media_control") as control:

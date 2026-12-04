@@ -27,10 +27,12 @@ Só no layout de tablet:
 - **ATALHOS**: uma tela em abas, no estilo do menu rápido do Steam Deck. Tudo acontece na tela do PC; o tablet é o controle.
   - **APPS**: abre Terminal, VS Code, Firefox e outros apps com um toque.
   - **PROJETOS**: as pastas de projeto mais recentes, cada uma com botões para abrir no VS Code ou num terminal já dentro dela.
+  - **CHAMADA**: mutar o microfone e desligar a webcam, em qualquer app de chamada (Meet, Zoom, Teams, Discord…).
   - **SISTEMA**: bloquear, suspender, reiniciar ou desligar o PC (pedem um segundo toque).
   - **ÁUDIO**: trocar a saída de áudio.
 - **RASCUNHO**: bloco de desenho para caneta, com pressão e borracha. Salva PNG em `~/Notas` e tem uma galeria para continuar desenhos antigos.
 - **Alarme dos agentes**: um aviso no meio da tela quando uma sessão do Claude Code pede permissão, faz uma pergunta ou termina, ou quando uma conversa do Antigravity termina. Um toque dispensa.
+- **MIC e CAM no cabeçalho**: mostram se o microfone e a webcam estão ligados (vermelho quando desligados) e alternam com um toque, sem sair da tela principal.
 - **Tela que acompanha o PC**: o tablet apaga quando o notebook bloqueia ou suspende e acende ao desbloquear. Se um agente precisar de você com o PC bloqueado, acende por 2 minutos.
 
 O layout de tablet entra sozinho em telas de toque com 900 px ou mais em paisagem. Para forçar, use `?layout=tablet`.
@@ -101,6 +103,15 @@ A lista fica em `~/.config/netrunner-hud/launcher.json`. Todos os campos são op
 - `editor` e `terminal`: comandos para abrir um projeto; `{dir}` vira a pasta.
 
 O tablet só envia o id de um item da lista atual, nunca um comando ou um caminho. Cada app abre no seu próprio escopo do systemd, então reiniciar o HUD não fecha o que ele abriu.
+
+## Microfone e webcam
+
+- **Microfone:** mutado no PipeWire (`wpctl`), então todo app recebe silêncio. Não precisa configurar nada.
+- **Webcam:** desligada abaixo dos apps. O script `deploy/camera/netrunner-camera` desautoriza a câmera USB: a luz apaga e nenhum app consegue abri-la até ela ser religada. Na chamada, a câmera aparece como desconectada; depois de religar, reative o vídeo no app. Como isso exige root, instale uma vez o script e uma regra sudo que libera só `on` e `off`, sem senha:
+  ```sh
+  sudo deploy/camera/install.sh
+  ```
+  Ao reiniciar o PC, a câmera volta ligada.
 
 ## Tablet Android
 
@@ -194,6 +205,7 @@ Os testes não tocam em processos, arquivos nem configurações reais: usam past
 | `hud_nodes.py` | bateria e tempo ligado dos aparelhos via SSH |
 | `hud_quick.py` | atalhos de bloquear, suspender, reiniciar e desligar |
 | `hud_launcher.py` | abas APPS e PROJETOS dos atalhos |
+| `hud_privacy.py` | microfone mudo e webcam desligada (aba CHAMADA, MIC e CAM) |
 | `hud_screen.py` | tela do tablet junto com o bloqueio do PC |
 | `hud_attention.py` | lê o estado dos agentes para o alarme |
 | `claude_attention.py`, `agy_attention.py` | hooks do Claude Code e do Antigravity |
@@ -201,6 +213,7 @@ Os testes não tocam em processos, arquivos nem configurações reais: usam past
 | `fonts/` | Orbitron e Share Tech Mono (SIL Open Font License) |
 | `deploy/systemd/` | serviços de usuário: o servidor, o túnel para o tablet e um túnel opcional para um llama-server remoto |
 | `deploy/tablet/` | scripts opcionais do Magisk e o túnel de adb |
+| `deploy/camera/` | script root que liga e desliga a webcam, e o instalador da regra sudo |
 | `tests/` | testes automatizados |
 
 ## Licença

@@ -21,6 +21,7 @@ from hud_integrations import Integrations
 from hud_quick import quick_action
 from hud_system import MEDIA_ACTIONS, audio_outputs, media_control, set_audio_output, volume_control
 from hud_launcher import Launcher
+from hud_privacy import apply as privacy_apply, status as privacy_status
 from hud_kill import KillRefused, describe_processes, kill_process
 
 HOST = "127.0.0.1"
@@ -303,6 +304,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(409, json.dumps({"ok": False, "error": str(exc)[:120]}).encode(), "application/json")
                 return
             self._send(200, body, "application/json")
+        elif path == "/api/privacy":
+            self._send(200, json.dumps({"ok": True, **privacy_status()}).encode(), "application/json")
         elif path == "/api/launcher":
             self._send(200, json.dumps({"ok": True, **_launcher.catalog()}).encode(), "application/json")
         elif path.startswith("/api/launcher/icon/"):
@@ -455,6 +458,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(403, b"forbidden", "text/plain")
                 return
             self._guarded(self._dismiss_attention)
+            return
+        if path == "/api/privacy":
+            if self.headers.get("X-HUD") != "1":
+                self._send(403, b"forbidden", "text/plain")
+                return
+            self._guarded(lambda: privacy_apply(self._read_json()))
             return
         if path == "/api/launch":
             if self.headers.get("X-HUD") != "1":

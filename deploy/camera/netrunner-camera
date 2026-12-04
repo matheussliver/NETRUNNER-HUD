@@ -1,0 +1,48 @@
+#!/bin/sh
+# Turn the USB webcam(s) off and on below every app: "off" de-authorizes each USB device
+# that has a video4linux node, so the light goes out and no app can open it; "on"
+# authorizes them again. Runs as root through a sudo rule that allows only these two
+# arguments (see install.sh). Takes no other input; the devices come from sysfs.
+set -eu
+STATE=/run/netrunner-camera  # the devices turned off, so "on" knows what to bring back
+
+usb_device_of() {
+  # /sys/class/video4linux/videoN/device is the USB interface; its parent is the device
+  dev=$(readlink -f "$1/device/..")
+  case "$dev" in
+    /sys/devices/*/usb*) [ -f "$dev/authorized" ] && echo "$dev" ;;
+  esac
+  return 0  # under set -e, a camera that is not USB must not abort the loop
+}
+
+case "${1:-}" in
+  off)
+    if [ ! -s "$STATE" ]; then
+      found=""
+      for v in /sys/class/video4linux/video*; do
+        [ -e "$v" ] || continue
+        found="$found$(usb_device_of "$v")
+"
+      done
+      printf '%s' "$found" | sort -u | grep . > "$STATE.new" || true
+      if [ ! -s "$STATE.new" ]; then
+        rm -f "$STATE.new"
+        echo "nenhuma câmera USB encontrada" >&2
+        exit 1
+      fi
+      mv "$STATE.new" "$STATE"
+    fi
+    while read -r dev; do echo 0 > "$dev/authorized"; done < "$STATE"
+    ;;
+  on)
+    [ -s "$STATE" ] || exit 0
+    while read -r dev; do
+      case "$dev" in /sys/devices/*/usb*) [ -f "$dev/authorized" ] && echo 1 > "$dev/authorized" ;; esac
+    done < "$STATE"
+    rm -f "$STATE"
+    ;;
+  *)
+    echo "uso: netrunner-camera on|off" >&2
+    exit 2
+    ;;
+esac

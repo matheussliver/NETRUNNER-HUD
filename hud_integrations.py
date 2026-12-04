@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 
+import hud_privacy
 import hud_screen
 from hud_antigravity import AntigravityFeed
 from hud_attention import AttentionFeed
@@ -28,6 +29,7 @@ MEDIA_EVERY_S = 2
 MAINT_EVERY_S = 600
 NODES_EVERY_S = 15
 ATTENTION_EVERY_S = 1
+PRIVACY_EVERY_S = 2
 MAX_CONTAINERS = 10
 MAX_PRS = 4
 CMD_TIMEOUT_S = 20
@@ -111,11 +113,16 @@ def github_refresh():
     }
 
 
+def privacy_refresh():
+    """Microphone mute and camera state, for the MIC/CAM tags in the header."""
+    return {"ok": True, **hud_privacy.status()}
+
+
 class Integrations:
     def __init__(self):
         self._lock = threading.Lock()
         self._state = {"docker": None, "github": None, "claude": None, "media": None, "maint": None, "nodes": None,
-                       "attention": None, "antigravity": None}
+                       "attention": None, "antigravity": None, "privacy": None}
         self._feeds = [
             ("docker", docker_refresh, DOCKER_EVERY_S),
             ("github", github_refresh, GITHUB_EVERY_S),
@@ -125,6 +132,7 @@ class Integrations:
             ("maint", maint_refresh, MAINT_EVERY_S),
             ("nodes", nodes_refresh, NODES_EVERY_S),
             ("attention", AttentionFeed(on_new=hud_screen.wake_for_attention).refresh, ATTENTION_EVERY_S),
+            ("privacy", privacy_refresh, PRIVACY_EVERY_S),
         ]
 
     def start(self):

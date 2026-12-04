@@ -183,7 +183,16 @@ html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 2
 
 /* ---- RASCUNHO: S Pen sketch pad, saved to ~/Notas on the laptop ---- */
 .sk-open { display: none; font-family: var(--mono); font-size: inherit; color: var(--magenta); background: transparent; cursor: pointer; }
-html.tablet .sk-open { display: inline-block; padding: 4px 10px; }
+html.tablet .sk-open { display: inline-block; padding: 4px 8px; }
+/* MIC / CAM: call privacy at one tap from the main HUD; red means the device is off */
+.priv { color: var(--cyan) !important; }
+.priv.off { color: #fff !important; background: var(--red) !important; border-color: var(--red); }
+.priv.na { color: var(--dim) !important; }
+.qk-call { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.qk-call .pv-btn { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 26px; }
+.qk-call .pv-btn svg { width: 72px; height: 72px; fill: currentColor; }
+.qk-call .pv-btn small { font-size: 16px; letter-spacing: 1px; }
+.qk-call .pv-btn.off { background: var(--red); color: #fff; border-color: var(--red); }
 #sketchView { position: fixed; inset: 0; z-index: 13; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--bg); }
 #sketchView.hide { display: none; }
 /* while sketching, stop painting the HUD underneath so the pen gets the GPU */
@@ -221,7 +230,8 @@ html.tablet #hud { inset: 8px; gap: 8px; grid-template-columns: 1fr 1fr 1fr;
     "trace net docker"
     "therm proc gh"; }
 html.tablet .col { display: contents; }
-html.tablet header { grid-area: head; font-size: 15px; gap: 16px; }
+html.tablet header { grid-area: head; font-size: 15px; gap: 10px; white-space: nowrap; }
+html.tablet header .hdr-label { display: none; }  /* room for the MIC/CAM tags */
 html.tablet .logo { font-size: 22px; }
 html.tablet #clock { font-size: 20px; }
 html.tablet .a-cpu { grid-area: cpu; } html.tablet .a-trace { grid-area: trace; }
@@ -295,11 +305,13 @@ html.tablet .md-ctl button { min-height: 40px; }
 <div id="hud">
   <header>
     <span class="logo" id="logo">NETRUNNER//HUD</span>
-    <span>NODE <span class="host" id="host">—</span></span>
+    <span><span class="hdr-label">NODE </span><span class="host" id="host">—</span></span>
     <span>UP <span id="uptime">—</span></span>
     <span class="spacer"></span>
     <button id="quickBtn" class="tag sk-open"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:currentColor;vertical-align:-2px"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg> ATALHOS</button>
     <button id="sketchBtn" class="tag sk-open"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;fill:currentColor;vertical-align:-2px"><path d="M3 17.3V21h3.7L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z"/></svg> RASCUNHO</button>
+    <button id="micBtn" class="tag sk-open priv na" data-device="mic">MIC</button>
+    <button id="camBtn" class="tag sk-open priv na" data-device="camera">CAM</button>
     <span id="link" class="tag bad blink">NO LINK</span>
     <span id="clock">--:--:--</span>
   </header>
@@ -430,12 +442,20 @@ html.tablet .md-ctl button { min-height: 40px; }
     <nav class="qk-tabs" aria-label="Seções">
       <button class="pv-btn" data-tab="apps">APPS</button>
       <button class="pv-btn" data-tab="projects">PROJETOS</button>
+      <button class="pv-btn" data-tab="call">CHAMADA</button>
       <button class="pv-btn" data-tab="system">SISTEMA</button>
       <button class="pv-btn" data-tab="audio">ÁUDIO</button>
     </nav>
   </div>
   <section class="qk-pane" data-pane="apps"><div id="qkApps" class="qk-apps"></div></section>
   <section class="qk-pane" data-pane="projects"><div id="qkProjects"></div></section>
+  <section class="qk-pane" data-pane="call">
+    <div class="qk-call">
+      <button class="pv-btn" id="qkMic" data-device="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg>MICROFONE<small>—</small></button>
+      <button class="pv-btn" id="qkCam" data-device="camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg>CÂMERA<small>—</small></button>
+    </div>
+    <span class="d qk-empty">Vale para qualquer app de chamada. Microfone mudo: os apps recebem silêncio. Câmera desligada: a luz apaga e nenhum app consegue vê-la; ao religar, reative o vídeo no app.</span>
+  </section>
   <section class="qk-pane" data-pane="system">
   <div class="qk-sys">
     <button class="pv-btn" data-quick="lock" data-label="BLOQUEAR PC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z"/></svg>BLOQUEAR PC</button>
@@ -1174,6 +1194,47 @@ function renderProjects(projects) {
   }));
 }
 
+// ---- MIC / CAM (header tags and the CHAMADA tab share one state) ----
+let privacy = { mic_muted: null, camera: "missing" };
+let privacyBusy = false;
+
+function renderPrivacy(p) {
+  if (!p || p.ok === false) return;
+  if (!privacyBusy) privacy = p;  // a toggle in flight wins over an older poll
+  const micOff = privacy.mic_muted === true, camOff = privacy.camera === "off";
+  const micNa = privacy.mic_muted === null, camNa = privacy.camera === "missing";
+  $("micBtn").textContent = micOff ? "MIC MUDO" : "MIC";
+  $("micBtn").className = `tag sk-open priv${micOff ? " off" : micNa ? " na" : ""}`;
+  $("camBtn").textContent = camOff ? "CAM OFF" : camNa ? "SEM CAM" : "CAM";
+  $("camBtn").className = `tag sk-open priv${camOff ? " off" : camNa ? " na" : ""}`;
+  $("qkMic").classList.toggle("off", micOff);
+  $("qkMic").lastChild.textContent = micNa ? "indisponível" : micOff ? "MUDO · toque para ativar" : "ATIVO · toque para mutar";
+  $("qkCam").classList.toggle("off", camOff);
+  $("qkCam").lastChild.textContent = camNa ? "nenhuma câmera" : camOff ? "DESLIGADA · toque para ligar" : "LIGADA · toque para desligar";
+}
+
+async function togglePrivacy(device) {
+  if (privacyBusy) return;
+  const off = device === "mic" ? privacy.mic_muted !== true : privacy.camera !== "off";
+  if (device === "camera" && privacy.camera === "missing" && off) return;
+  privacyBusy = true;
+  qkSetMsg(device === "mic" ? (off ? "mutando microfone…" : "ativando microfone…") : (off ? "desligando câmera…" : "ligando câmera…"));
+  try {
+    privacy = await postQuick("/api/privacy", { device, off });
+    qkSetMsg("");
+  } catch (e) {
+    if ($("quickView").classList.contains("hide")) { qkTab = "call"; openQuick(); }  // a header tap: show why
+    qkSetMsg(`falhou: ${e.message || "sem link"}`, "hot");
+  } finally {
+    privacyBusy = false;
+    renderPrivacy(privacy);
+  }
+}
+document.querySelectorAll("[data-device]").forEach((b) => b.addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  togglePrivacy(b.dataset.device);
+}));
+
 async function loadLauncher() {
   try {
     const out = await (await fetch("/api/launcher", { cache: "no-store", signal: AbortSignal.timeout(5000) })).json();
@@ -1524,6 +1585,7 @@ async function poll() {
     renderClaude(stats.claude);
     renderAntigravity(stats.antigravity);
     renderAttention(stats.attention);
+    renderPrivacy(stats.privacy);
     renderMedia(stats.media);
     renderMaint(stats.maint);
     renderNodes(stats.nodes);
