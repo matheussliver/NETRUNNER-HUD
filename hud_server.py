@@ -20,6 +20,7 @@ from claude_attention import dismiss_items
 from hud_integrations import Integrations
 from hud_quick import quick_action
 from hud_system import MEDIA_ACTIONS, audio_outputs, media_control, set_audio_output, volume_control
+from hud_launcher import Launcher
 from hud_kill import KillRefused, describe_processes, kill_process
 
 HOST = "127.0.0.1"
@@ -43,9 +44,11 @@ SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "
                     ("Referrer-Policy", "no-referrer"))
 FONTS = {name: STATIC_DIR / "fonts" / name for name in ("orbitron.woff2", "share-tech-mono.woff2")}
 FONT_CACHE_S = 30 * 86400
+ICON_CACHE_S = 3600  # an icon theme change shows up within the hour
 SKETCH_CACHE_S = 86400  # sketches are never overwritten, so the tablet may keep them
 _lock = threading.Lock()
 _integrations = Integrations()
+_launcher = Launcher()
 
 
 def _read_int(path):
@@ -300,6 +303,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(409, json.dumps({"ok": False, "error": str(exc)[:120]}).encode(), "application/json")
                 return
             self._send(200, body, "application/json")
+        elif path == "/api/launcher":
+            self._send(200, json.dumps({"ok": True, **_launcher.catalog()}).encode(), "application/json")
+        elif path.startswith("/api/launcher/icon/"):
+            self._send_icon(path.removeprefix("/api/launcher/icon/"))
         elif path == "/api/stats":
             with _lock:
                 payload = {**_latest, **_integrations.snapshot()}
@@ -311,6 +318,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, (STATIC_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
         else:
             self._send(404, b"not found", "text/plain")
+
+    def _send_icon(self, app_id):
+        try:
+            data, ctype = _launcher.icon(app_id)
+        except (ValueError, LookupError, OSError):
+            self._send(404, b"not found", "text/plain")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", f"public, max-age={ICON_CACHE_S}")
+        # icons may be SVG: if one is opened directly, nothing inside it may run or load
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def _send_font(self, target):
         data = target.read_bytes()
@@ -371,6 +393,12 @@ class Handler(BaseHTTPRequestHandler):
         dismiss_items(body.get("items") if isinstance(body, dict) else None)
         return {}
 
+    def _launch(self):
+        body = self._read_json()
+        if not isinstance(body, dict):
+            raise ValueError("bad request")
+        return _launcher.launch(body.get("kind"), body.get("id"))
+
     def _set_output(self):
         body = self._read_json()
         name = body.get("name") if isinstance(body, dict) else None
@@ -427,6 +455,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(403, b"forbidden", "text/plain")
                 return
             self._guarded(self._dismiss_attention)
+            return
+        if path == "/api/launch":
+            if self.headers.get("X-HUD") != "1":
+                self._send(403, b"forbidden", "text/plain")
+                return
+            self._guarded(self._launch)
             return
         if path == "/api/audio/output" or path.startswith("/api/quick/"):
             if self.headers.get("X-HUD") != "1":

@@ -148,19 +148,35 @@ canvas { width: 100%; display: block; }
 html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 20px; } html.tablet #attn span { font-size: 16px; }
 @keyframes attnPulse { 50% { border-color: rgba(255,43,214,.15); box-shadow: inset 0 0 24px rgba(255,43,214,.15); } }
 
-/* ---- ATALHOS: lock, suspend, reboot, power off, audio output. Below #tap (z 20), so the wake tap lands on JACK-IN ---- */
+/* ---- ATALHOS: tabs for apps, projects, system (lock/suspend/reboot/power off) and audio output.
+   Below #tap (z 20), so the wake tap lands on JACK-IN ---- */
 #quickView { position: fixed; inset: 0; z-index: 14; display: flex; flex-direction: column; gap: 12px; padding: 8px;
   background: linear-gradient(rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
     linear-gradient(90deg, rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); }
 #quickView.hide { display: none; }
+.qk-tabs { display: flex; gap: 10px; margin-left: auto; }
+.qk-tabs .pv-btn { min-height: 52px; min-width: 132px; font-size: 17px; letter-spacing: 1px; }
+.qk-pane { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 12px; overflow-y: auto; }
+.qk-pane.on { display: flex; }
+.qk-apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.qk-app { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; font-size: 17px; }
+.qk-app img, .qk-app .qk-glyph { width: 72px; height: 72px; }
+.qk-glyph { display: grid; place-items: center; font-family: var(--display); font-size: 40px; border: 1px solid currentColor; }
+.qk-app span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qk-proj { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+  border-bottom: 1px solid rgba(0,240,255,.15); padding-bottom: 10px; }
+.qk-proj b { font-family: var(--mono); font-weight: normal; font-size: 19px; color: var(--cyan); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qk-proj small { display: block; font-size: 12px; color: var(--dim); }
+.qk-proj .pv-btn { min-height: 56px; min-width: 150px; font-size: 16px; }
+.qk-empty { font-size: 15px; line-height: 1.5; }
 .qk-label { font-family: var(--mono); color: var(--magenta); letter-spacing: 1px; font-size: 14px; }
 .qk-sys { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .qk-sys .pv-btn { flex: 1; min-height: 76px; font-size: 20px; }
 .qk-sys .pv-btn svg { width: 24px; height: 24px; fill: currentColor; vertical-align: -5px; margin-right: 8px; }
 .qk-sys .arm { background: var(--red); color: #fff; border-color: var(--red); animation: blink .5s steps(2) infinite; }
 #qkMsg { min-height: 20px; font-size: 14px; }
-/* audio outputs sit in the lower half, away from the screen centre the wake tap hits */
-.qk-audio { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.qk-audio { gap: 10px; }  /* a .qk-pane: the pane rules decide whether it shows */
 #qkOutputs { display: flex; gap: 14px; }
 #qkOutputs .pv-btn { flex: 1; min-height: 76px; font-size: 18px; text-align: left; }
 #qkOutputs .pv-btn small { display: block; font-size: 12px; opacity: .75; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -411,19 +427,28 @@ html.tablet .md-ctl button { min-height: 40px; }
   <div class="pv-head">
     <button class="pv-btn" id="qkBack"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:currentColor;vertical-align:-2px"><path d="M16 4v16L5 12z"/></svg> VOLTAR</button>
     <span class="logo">ATALHOS</span>
+    <nav class="qk-tabs" aria-label="Seções">
+      <button class="pv-btn" data-tab="apps">APPS</button>
+      <button class="pv-btn" data-tab="projects">PROJETOS</button>
+      <button class="pv-btn" data-tab="system">SISTEMA</button>
+      <button class="pv-btn" data-tab="audio">ÁUDIO</button>
+    </nav>
   </div>
-  <span class="qk-label">SISTEMA</span>
+  <section class="qk-pane" data-pane="apps"><div id="qkApps" class="qk-apps"></div></section>
+  <section class="qk-pane" data-pane="projects"><div id="qkProjects"></div></section>
+  <section class="qk-pane" data-pane="system">
   <div class="qk-sys">
     <button class="pv-btn" data-quick="lock" data-label="BLOQUEAR PC"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20.5v-9A1.5 1.5 0 0 1 5.5 10zm2.5 0h5V7a2.5 2.5 0 0 0-5 0z"/></svg>BLOQUEAR PC</button>
     <button class="pv-btn" data-quick="suspend" data-label="SUSPENDER"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5z"/></svg>SUSPENDER</button>
     <button class="pv-btn" data-quick="reboot" data-label="REINICIAR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V1L7 5l5 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>REINICIAR</button>
     <button class="pv-btn" data-quick="poweroff" data-label="DESLIGAR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v10h-2zM6.3 5.3l1.4 1.4A7 7 0 1 0 16.3 6.7l1.4-1.4A9 9 0 1 1 6.3 5.3z"/></svg>DESLIGAR</button>
   </div>
-  <span id="qkMsg" class="d"></span>
-  <div class="qk-audio">
+  </section>
+  <section class="qk-pane qk-audio" data-pane="audio">
     <span class="qk-label">SAÍDA DE ÁUDIO</span>
     <div id="qkOutputs"><span class="d">carregando…</span></div>
-  </div>
+  </section>
+  <span id="qkMsg" class="d"></span>
 </div>
 
 <div id="procView" class="hide" aria-label="Detalhe de processos">
@@ -1006,7 +1031,7 @@ function renderNodes(nd) {
   }));
 }
 
-// ---- ATALHOS (lock, suspend, reboot, power off, audio output) ----
+// ---- ATALHOS (apps, projects, lock/suspend/reboot/power off, audio output) ----
 function qkSetMsg(text, cls = "d") { $("qkMsg").textContent = text; $("qkMsg").className = cls; }
 
 function qkDisarm() {
@@ -1072,10 +1097,100 @@ async function chooseOutput(o) {
 
 function closeQuick() { $("quickView").classList.add("hide"); qkDisarm(); }
 
-function openQuick() {
+let qkTab = "apps";
+function showTab(tab) {
+  qkTab = tab;
   qkDisarm();
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("[data-pane]").forEach((p) => p.classList.toggle("on", p.dataset.pane === tab));
+}
+document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+const LAUNCH_LOCK_MS = 2500;  // one tap, one window: ignore repeat taps while it opens
+async function launch(kind, id, label, btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  setTimeout(() => { btn.disabled = false; }, LAUNCH_LOCK_MS);
+  qkSetMsg(`abrindo ${label}…`);
+  try {
+    const out = await postQuick("/api/launch", { kind, id });
+    qkSetMsg(`${out.launched} aberto no PC`, "ok");
+  } catch (e) {
+    qkSetMsg(`falhou: ${e.message || "sem link"}`, "hot");
+  }
+}
+
+function qkEmpty(box, text) {
+  const span = document.createElement("span");
+  span.className = "d qk-empty";
+  span.textContent = text;
+  box.replaceChildren(span);
+}
+
+function renderApps(apps) {
+  const box = $("qkApps");
+  if (!apps.length) { qkEmpty(box, "nenhum app configurado (veja launcher.json no README)"); return; }
+  box.replaceChildren(...apps.map((a) => {
+    const b = document.createElement("button");
+    b.className = "pv-btn qk-app";
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = `/api/launcher/icon/${encodeURIComponent(a.id)}`;
+    img.addEventListener("error", () => {
+      const glyph = document.createElement("span");
+      glyph.className = "qk-glyph";
+      glyph.textContent = a.name.slice(0, 1).toUpperCase();
+      img.replaceWith(glyph);
+    });
+    const name = document.createElement("span");
+    name.textContent = a.name;
+    b.append(img, name);
+    b.addEventListener("click", () => launch("app", a.id, a.name, b));
+    return b;
+  }));
+}
+
+function renderProjects(projects) {
+  const box = $("qkProjects");
+  if (!projects.length) { qkEmpty(box, "nenhuma pasta de projetos configurada (project_roots no launcher.json)"); return; }
+  box.replaceChildren(...projects.map((p) => {
+    const row = document.createElement("div");
+    row.className = "qk-proj";
+    const name = document.createElement("b");
+    name.textContent = p.name;
+    const root = document.createElement("small");
+    root.textContent = p.root;
+    name.append(root);
+    const editor = document.createElement("button");
+    editor.className = "pv-btn";
+    editor.textContent = "VS CODE";
+    editor.addEventListener("click", () => launch("editor", p.id, p.name, editor));
+    const term = document.createElement("button");
+    term.className = "pv-btn";
+    term.textContent = "TERMINAL";
+    term.addEventListener("click", () => launch("terminal", p.id, `terminal em ${p.name}`, term));
+    row.append(name, editor, term);
+    return row;
+  }));
+}
+
+async function loadLauncher() {
+  try {
+    const out = await (await fetch("/api/launcher", { cache: "no-store", signal: AbortSignal.timeout(5000) })).json();
+    if (!out.ok) throw new Error(out.error);
+    renderApps(out.apps);
+    renderProjects(out.projects);
+  } catch (e) {
+    qkEmpty($("qkApps"), "não deu para listar os apps");
+    qkEmpty($("qkProjects"), "não deu para listar os projetos");
+  }
+}
+
+function openQuick() {
   qkSetMsg("");
+  showTab(qkTab);
   $("quickView").classList.remove("hide");
+  loadLauncher();
   loadOutputs();
 }
 

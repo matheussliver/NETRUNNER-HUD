@@ -24,7 +24,11 @@ O servidor é Python puro, roda no notebook e escuta só em `127.0.0.1`. O table
 
 Só no layout de tablet:
 
-- **ATALHOS**: bloquear, suspender, reiniciar ou desligar o PC (pedem um segundo toque) e trocar a saída de áudio.
+- **ATALHOS**: uma tela em abas, no estilo do menu rápido do Steam Deck. Tudo acontece na tela do PC; o tablet é o controle.
+  - **APPS**: abre Terminal, VS Code, Firefox e outros apps com um toque.
+  - **PROJETOS**: as pastas de projeto mais recentes, cada uma com botões para abrir no VS Code ou num terminal já dentro dela.
+  - **SISTEMA**: bloquear, suspender, reiniciar ou desligar o PC (pedem um segundo toque).
+  - **ÁUDIO**: trocar a saída de áudio.
 - **RASCUNHO**: bloco de desenho para caneta, com pressão e borracha. Salva PNG em `~/Notas` e tem uma galeria para continuar desenhos antigos.
 - **Alarme dos agentes**: um aviso no meio da tela quando uma sessão do Claude Code pede permissão, faz uma pergunta ou termina, ou quando uma conversa do Antigravity termina. Um toque dispensa.
 - **Tela que acompanha o PC**: o tablet apaga quando o notebook bloqueia ou suspende e acende ao desbloquear. Se um agente precisar de você com o PC bloqueado, acende por 2 minutos.
@@ -41,6 +45,7 @@ Os painéis abaixo dependem de ferramentas que você talvez já tenha. Sem elas,
 | Recurso | Precisa de |
 |---|---|
 | Volume, mudo, saída de áudio | PipeWire (`wpctl`, `pw-dump`) |
+| ATALHOS > APPS e PROJETOS | `python3-gi` (nomes e ícones dos apps), `gtk-launch`, uma sessão X11 |
 | Mídia | um player com MPRIS (Firefox, Spotify, VLC…) |
 | DOCKER | acesso ao socket do Docker |
 | GITHUB | [`gh`](https://cli.github.com/) autenticado |
@@ -76,6 +81,26 @@ systemctl --user enable --now motoz2-hud
 |---|---|---|
 | `HUD_PORT` | `9100` | porta local do servidor |
 | `HUD_TABLET_SCREEN` | `1` | `0` desliga o apagar e acender da tela do tablet |
+
+## Apps e projetos dos ATALHOS
+
+A lista fica em `~/.config/netrunner-hud/launcher.json`. Todos os campos são opcionais, e as mudanças valem sem reiniciar o servidor:
+
+```json
+{
+  "apps": ["org.gnome.Terminal", "com.microsoft.VSCode", "firefox", "nemo", "steam"],
+  "project_roots": ["~/projetos"],
+  "projects_max": 8,
+  "editor": ["code", "{dir}"],
+  "terminal": ["gnome-terminal", "--working-directory={dir}"]
+}
+```
+
+- `apps`: ids dos arquivos `.desktop`, sem a extensão (veja em `/usr/share/applications`). Apps não instalados são ignorados.
+- `project_roots`: pastas cujas subpastas mais recentes aparecem em PROJETOS. Sem essa chave, a aba fica vazia.
+- `editor` e `terminal`: comandos para abrir um projeto; `{dir}` vira a pasta.
+
+O tablet só envia o id de um item da lista atual, nunca um comando ou um caminho. Cada app abre no seu próprio escopo do systemd, então reiniciar o HUD não fecha o que ele abriu.
 
 ## Tablet Android
 
@@ -141,6 +166,7 @@ O HUD controla o PC (encerrar processos, bloquear, suspender, volume), então el
 - Escuta só em `127.0.0.1`. O tablet entra pelo túnel SSH; nada fica exposto na rede.
 - Recusa requisições cujo `Host` ou `Origin` não seja `localhost` ou `127.0.0.1`, o que barra ataques de DNS rebinding vindos de sites abertos no navegador.
 - Toda ação exige o cabeçalho `X-HUD: 1`, que força uma verificação de CORS.
+- Os atalhos só abrem apps e pastas da lista do `launcher.json`; nenhum comando vem do navegador.
 - Encerrar processos só vale para processos do seu usuário e nunca atinge a sessão gráfica, o SSH nem o próprio HUD. Valores com cara de segredo na linha de comando (`--token`, `API_KEY=…`, senhas em URLs) aparecem como `•••`.
 - Os arquivos de estado ficam em `~/.cache/motoz2-hud/`, com permissão 700.
 - As fontes são servidas localmente; a página não carrega nada de fora.
@@ -167,6 +193,7 @@ Os testes não tocam em processos, arquivos nem configurações reais: usam past
 | `hud_kill.py` | detalhes de processos e encerramento com travas |
 | `hud_nodes.py` | bateria e tempo ligado dos aparelhos via SSH |
 | `hud_quick.py` | atalhos de bloquear, suspender, reiniciar e desligar |
+| `hud_launcher.py` | abas APPS e PROJETOS dos atalhos |
 | `hud_screen.py` | tela do tablet junto com o bloqueio do PC |
 | `hud_attention.py` | lê o estado dos agentes para o alarme |
 | `claude_attention.py`, `agy_attention.py` | hooks do Claude Code e do Antigravity |

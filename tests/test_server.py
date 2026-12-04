@@ -388,6 +388,58 @@ class QuickRoutesTest(ServerTest):
         self.assertIn("no screensaver", body["error"])
 
 
+class LauncherRoutesTest(ServerTest):
+    def setUp(self):
+        super().setUp()
+        self.launcher = mock.Mock()
+        patcher = mock.patch.object(hud_server, "_launcher", self.launcher)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_catalog_needs_no_header(self):
+        self.launcher.catalog.return_value = {"apps": [{"id": "firefox", "name": "Firefox"}], "projects": []}
+
+        status, body, _ = self.request("GET", "/api/launcher")
+
+        self.assertEqual((status, json.loads(body)),
+                         (200, {"ok": True, "apps": [{"id": "firefox", "name": "Firefox"}], "projects": []}))
+
+    def test_launch_passes_kind_and_id_and_needs_the_header(self):
+        self.launcher.launch.return_value = {"launched": "Terminal"}
+
+        ok, body = self.post_json("/api/launch", {"kind": "app", "id": "org.gnome.Terminal"})
+        no_header, _ = self.post_json("/api/launch", {"kind": "app", "id": "firefox"}, hud=False)
+
+        self.assertEqual((ok, body, no_header), (200, {"ok": True, "launched": "Terminal"}, 403))
+        self.launcher.launch.assert_called_once_with("app", "org.gnome.Terminal")
+
+    def test_launch_errors(self):
+        self.launcher.launch.side_effect = ValueError("app fora da lista")
+        unlisted, _ = self.post_json("/api/launch", {"kind": "app", "id": "rm"})
+        not_a_dict, _ = self.post_json("/api/launch", ["app", "x"])
+        self.launcher.launch.side_effect = RuntimeError("gtk-launch falhou")
+        failed, body = self.post_json("/api/launch", {"kind": "app", "id": "firefox"})
+
+        self.assertEqual((unlisted, not_a_dict, failed), (400, 400, 409))
+        self.assertIn("gtk-launch", body["error"])
+
+    def test_icon_is_served_with_a_strict_policy(self):
+        self.launcher.icon.return_value = (b"<svg/>", "image/svg+xml")
+
+        status, body, res = self.request("GET", "/api/launcher/icon/firefox")
+
+        self.assertEqual((status, body, res.getheader("Content-Type")), (200, b"<svg/>", "image/svg+xml"))
+        self.assertIn("default-src 'none'", res.getheader("Content-Security-Policy"))
+        self.launcher.icon.assert_called_once_with("firefox")
+
+    def test_unlisted_or_missing_icon_is_404(self):
+        for error in (ValueError("fora"), LookupError("sem")):
+            self.launcher.icon.side_effect = error
+            with self.subTest(error=error):
+                status, _, _ = self.request("GET", "/api/launcher/icon/whatever")
+                self.assertEqual(status, 404)
+
+
 class OtherRoutesTest(ServerTest):
     def test_media_requires_known_action_and_header(self):
         with mock.patch.object(hud_server, "media_control") as control:
