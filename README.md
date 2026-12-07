@@ -136,6 +136,7 @@ O tablet só precisa do **Termux** com `sshd` e do Chrome. Root é opcional.
 **Com root (Magisk)**, o HUD também apaga e acende a tela e volta sozinho para a tela cheia. Em `deploy/tablet/` há scripts opcionais para `/data/adb/service.d/`:
 
 - `sshd-watchdog.sh`: religa o `sshd` do Termux (via Termux:Boot) quando o Android o encerra.
+- `mem-guard.sh`: em tablets com pouca RAM, fecha os apps que ficaram em segundo plano (`am kill-all`) quando a memória aperta, antes que o tablet comece a travar. Não mexe no Chrome com o HUD nem no Termux. Registra a memória a cada 10 minutos em `/data/local/tmp/mem-guard.log`.
 - `adb-wifi.sh`: liga o adb por Wi-Fi, mas bloqueia a porta 5555 para a rede. Para usar o adb a partir do notebook, rode `deploy/tablet/adb-tunnel.sh`, que passa pelo SSH, e depois `adb -s 127.0.0.1:15555 …`.
 
 O layout de tablet foi ajustado para 1024×768. Em outras telas funciona, mas o espaçamento pode pedir ajuste no CSS de `index.html`.
