@@ -478,23 +478,23 @@ class ThemeRoutesTest(ServerTest):
         saved, body = self.post_json("/api/theme", {"theme": "snes"})
         _, after, _ = self.request("GET", "/api/theme")
 
-        self.assertEqual(json.loads(before), {"ok": True, "theme": "cyberpunk", "themes": ["cyberpunk", "gameboy", "snes"]})
+        self.assertEqual(json.loads(before), {"ok": True, "theme": "cyberpunk", "themes": ["cyberpunk", "nes", "snes"]})
         self.assertEqual((saved, body), (200, {"ok": True, "theme": "snes"}))
         self.assertEqual(json.loads(after)["theme"], "snes")
 
     def test_saving_needs_the_header_and_a_known_theme(self):
-        no_header, _ = self.post_json("/api/theme", {"theme": "gameboy"}, hud=False)
+        no_header, _ = self.post_json("/api/theme", {"theme": "nes"}, hud=False)
         unknown, _ = self.post_json("/api/theme", {"theme": "vaporwave"})
 
         self.assertEqual((no_header, unknown), (403, 400))
         self.assertEqual(json.loads(self.request("GET", "/api/theme")[1])["theme"], "cyberpunk")
 
     def test_stats_carry_the_theme_so_every_screen_follows(self):
-        self.post_json("/api/theme", {"theme": "gameboy"})
+        self.post_json("/api/theme", {"theme": "nes"})
 
         _, body, _ = self.request("GET", "/api/stats")
 
-        self.assertEqual(json.loads(body)["theme"], "gameboy")
+        self.assertEqual(json.loads(body)["theme"], "nes")
 
 
 class OtherRoutesTest(ServerTest):

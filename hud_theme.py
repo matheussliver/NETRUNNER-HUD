@@ -2,7 +2,7 @@
 (tablet, phone, PC browser) follows the same choice. The page draws the themes itself
 (html[data-theme] in index.html); this only stores which one is on.
 
-~/.config/netrunner-hud/theme.json: {"theme": "gameboy"}
+~/.config/netrunner-hud/theme.json: {"theme": "nes"}
 """
 import json
 import os
@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 CONFIG_PATH = Path.home() / ".config" / "netrunner-hud" / "theme.json"
-THEMES = ("cyberpunk", "gameboy", "snes")
+THEMES = ("cyberpunk", "nes", "snes")
 DEFAULT = THEMES[0]
 
 

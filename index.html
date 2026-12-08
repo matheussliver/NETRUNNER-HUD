@@ -57,21 +57,20 @@
   --mono: "Share Tech Mono", ui-monospace, monospace;
   --display: "Orbitron", "Share Tech Mono", sans-serif;
 }
-/* GAME BOY (8 bits): the four greens of the original screen. Every text is the darkest
-   green; states that were colors elsewhere (hot, off, armed) are inverted blocks. */
-[data-theme="gameboy"] {
-  --bg-rgb: 155 188 15;
-  --cyan-rgb: 15 56 15;
-  --magenta-rgb: 15 56 15;
-  --yellow-rgb: 15 56 15;
-  --red-rgb: 15 56 15;
-  --green-rgb: 48 98 48;
-  --dim-rgb: 48 98 48;
-  --text-rgb: 15 56 15;
-  --heat-ok: rgb(48 98 48);
-  --panel: rgb(139 172 15);
-  --on-accent: rgb(155 188 15);
-  --bright: rgb(15 56 15);
+/* NES (8 bits): black screen, thick white dialog frames and the console's bright palette */
+[data-theme="nes"] {
+  --bg-rgb: 0 0 0;
+  --cyan-rgb: 252 252 252;
+  --magenta-rgb: 248 56 0;
+  --yellow-rgb: 248 184 0;
+  --red-rgb: 228 0 88;
+  --green-rgb: 184 248 24;
+  --dim-rgb: 188 188 188;
+  --text-rgb: 252 252 252;
+  --heat-ok: rgb(60 188 252);
+  --panel: #000;
+  --on-accent: #fff;
+  --bright: #fff;
   --chart-glow: 0;
   --mono: "VT323 HUD", ui-monospace, monospace;
   --display: "Press Start HUD", "VT323 HUD", monospace;
@@ -279,7 +278,7 @@ html.sketching #hud, html.sketching body::before, html.sketching body::after { d
 #skMsg:empty { display: none; }
 .sk-swatch { width: 40px; height: 40px; border: 2px solid transparent; cursor: pointer; }
 .sk-swatch.on { border-color: var(--bright); box-shadow: 0 0 8px var(--bright); }
-html[data-theme="gameboy"] .sk-swatch.on, html[data-theme="snes"] .sk-swatch.on { outline: 3px solid var(--bright); outline-offset: 2px; }
+html[data-theme="nes"] .sk-swatch.on, html[data-theme="snes"] .sk-swatch.on { outline: 3px solid var(--bright); outline-offset: 2px; }
 #skGallery { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 10px; align-content: start;
   grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #skGallery.hide, #skCanvas.hide { display: none; }
@@ -374,31 +373,27 @@ html.tablet .md-ctl button { min-height: 40px; }
 }
 
 /* ---- retro themes: what changes besides colors and fonts ---- */
-html[data-theme="gameboy"] *, html[data-theme="gameboy"] *::before, html[data-theme="gameboy"] *::after,
+html[data-theme="nes"] *, html[data-theme="nes"] *::before, html[data-theme="nes"] *::after,
 html[data-theme="snes"] *, html[data-theme="snes"] *::before, html[data-theme="snes"] *::after { text-shadow: none !important; box-shadow: none !important; }
-html[data-theme="gameboy"] body::before, html[data-theme="gameboy"] body::after,
+html[data-theme="nes"] body::before, html[data-theme="nes"] body::after,
 html[data-theme="snes"] body::before, html[data-theme="snes"] body::after,
-html[data-theme="gameboy"] .panel::before, html[data-theme="snes"] .panel::before { display: none; }
-html[data-theme="gameboy"] .logo, html[data-theme="snes"] .logo { animation: none; }
-html[data-theme="gameboy"] .panel, html[data-theme="snes"] .panel,
-html[data-theme="gameboy"] .md-ctl button, html[data-theme="snes"] .md-ctl button { clip-path: none; }
-html[data-theme="gameboy"] .big, html[data-theme="gameboy"] .logo, html[data-theme="gameboy"] .title { letter-spacing: 0; }
+html[data-theme="nes"] .panel::before, html[data-theme="snes"] .panel::before { display: none; }
+html[data-theme="nes"] .logo, html[data-theme="snes"] .logo { animation: none; }
+html[data-theme="nes"] .panel, html[data-theme="snes"] .panel,
+html[data-theme="nes"] .md-ctl button, html[data-theme="snes"] .md-ctl button { clip-path: none; }
+html[data-theme="nes"] .big, html[data-theme="nes"] .logo, html[data-theme="nes"] .title { letter-spacing: 0; }
 
-html[data-theme="gameboy"] body {
-  background: repeating-linear-gradient(90deg, rgb(15 56 15 / .05) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(rgb(15 56 15 / .05) 0 1px, transparent 1px 3px), var(--bg); }
-html[data-theme="gameboy"] header, html[data-theme="gameboy"] .pv-head, html[data-theme="gameboy"] .sk-bar { border-bottom: 3px solid var(--text); }
-html[data-theme="gameboy"] .panel { background: var(--panel); border: 3px solid var(--text); box-shadow: 4px 4px 0 var(--dim) !important; }
-html[data-theme="gameboy"] .bar { background: rgb(15 56 15 / .12); outline: 1px solid rgb(15 56 15 / .5); }
-html[data-theme="gameboy"] .pv-btn, html[data-theme="gameboy"] .md-ctl button, html[data-theme="gameboy"] #volMute,
-html[data-theme="gameboy"] .tag { border: 2px solid var(--text); background: var(--panel); color: var(--text); }
-html[data-theme="gameboy"] .pv-btn.on, html[data-theme="gameboy"] .md-ctl button:active { background: var(--text); color: var(--on-accent); }
-html[data-theme="gameboy"] .hot, html[data-theme="gameboy"] .tag.bad { background: var(--text); color: var(--on-accent) !important; padding: 0 3px; }
-html[data-theme="gameboy"] .dot { background: transparent; outline: 1px solid var(--text); }
-html[data-theme="gameboy"] .dot.on { background: var(--green); }
-html[data-theme="gameboy"] .dot.err, html[data-theme="gameboy"] .dot.wait { background: var(--text); }
-html[data-theme="gameboy"] #cores i { background: var(--heat-ok); }
-html[data-theme="gameboy"] .pv-list tr.sel td { background: var(--text); color: var(--on-accent); }
+html[data-theme="nes"] header, html[data-theme="nes"] .pv-head, html[data-theme="nes"] .sk-bar { border-bottom: 4px solid var(--text); }
+html[data-theme="nes"] .panel { background: #000; border: 4px solid var(--text); border-radius: 6px; }
+html[data-theme="nes"] .bar { background: #3c3c3c; }
+html[data-theme="nes"] .pv-btn, html[data-theme="nes"] .md-ctl button, html[data-theme="nes"] #volMute {
+  background: #000; border: 3px solid var(--text); border-radius: 4px; color: var(--text); }
+html[data-theme="nes"] .pv-btn.on { background: var(--text); color: #000; }
+html[data-theme="nes"] .md-ctl button:active { background: var(--magenta); }
+html[data-theme="nes"] .tag { border-width: 2px; border-radius: 3px; }
+html[data-theme="nes"] .qk-tabs .pv-btn.on::before { content: "\25B6 "; }
+html[data-theme="nes"] .big { color: var(--yellow); }
+html[data-theme="nes"] body, html[data-theme="nes"] #quickView, html[data-theme="nes"] #procView { background: #000; }
 
 html[data-theme="snes"] body { background: radial-gradient(ellipse at 50% 0%, #10184a, transparent 70%), var(--bg); }
 html[data-theme="snes"] header, html[data-theme="snes"] .pv-head, html[data-theme="snes"] .sk-bar { border-bottom: 2px solid var(--magenta); }
@@ -414,7 +409,7 @@ html[data-theme="snes"] .big, html[data-theme="snes"] .row, html[data-theme="sne
 html[data-theme="snes"] .qk-call .pv-btn.off, html[data-theme="snes"] .qk-sys .arm, html[data-theme="snes"] .priv.off { background: var(--red); }
 
 /* armed (confirm) and off buttons must stay loud in every theme */
-html[data-theme="gameboy"] .pv-btn.arm, html[data-theme="gameboy"] .pv-btn.off,
+html[data-theme="nes"] .pv-btn.arm, html[data-theme="nes"] .pv-btn.off,
 html[data-theme="snes"] .pv-btn.arm, html[data-theme="snes"] .pv-btn.off { background: var(--red); color: var(--on-accent); border-color: var(--red); }
 html[data-theme="snes"] #quickView, html[data-theme="snes"] #procView { background: radial-gradient(ellipse at 50% 0%, #10184a, transparent 70%), var(--bg); }
 
@@ -611,10 +606,10 @@ html.tablet .qk-tabs .pv-btn { min-width: 108px; }
         <span class="th-win"><span>CPU::CORE</span><em>42%</em><span class="th-bar"><i></i></span>
           <span class="th-dots"><i style="background:var(--cyan)"></i><i style="background:var(--magenta)"></i><i style="background:var(--yellow)"></i><i style="background:var(--green)"></i></span></span>
       </span></button>
-      <button class="qk-theme" data-pick="gameboy"><span class="th-card" data-theme="gameboy">
-        <b>GAME BOY</b><small>8 BITS</small>
+      <button class="qk-theme" data-pick="nes"><span class="th-card" data-theme="nes">
+        <b>NES</b><small>8 BITS</small>
         <span class="th-win"><span>CPU::CORE</span><em>42%</em><span class="th-bar"><i></i></span>
-          <span class="th-dots"><i style="background:#0f380f"></i><i style="background:#306230"></i><i style="background:#8bac0f"></i><i style="background:#9bbc0f;outline:1px solid #0f380f"></i></span></span>
+          <span class="th-dots"><i style="background:#f83800"></i><i style="background:#3cbcfc"></i><i style="background:#f8b800"></i><i style="background:#b8f818"></i></span></span>
       </span></button>
       <button class="qk-theme" data-pick="snes"><span class="th-card" data-theme="snes">
         <b>RPG</b><small>16 BITS</small>
@@ -1409,7 +1404,7 @@ async function loadLauncher() {
 }
 
 // ---- TEMA: saved on the laptop; every screen follows it through /api/stats ----
-const THEMES = ["cyberpunk", "gameboy", "snes"];
+const THEMES = ["cyberpunk", "nes", "snes"];
 const THEME_SETTLE_MS = 3000;  // a stats reply already on its way may still carry the old theme
 let themePickedAt = 0;
 

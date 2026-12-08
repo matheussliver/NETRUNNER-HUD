@@ -18,11 +18,11 @@ class ThemeTest(unittest.TestCase):
         self.assertEqual(hud_theme.current(self.path), "cyberpunk")
 
     def test_saves_and_reads_back(self):
-        result = hud_theme.choose({"theme": "gameboy"}, self.path)
+        result = hud_theme.choose({"theme": "nes"}, self.path)
 
-        self.assertEqual(result, {"theme": "gameboy"})
-        self.assertEqual(hud_theme.current(self.path), "gameboy")
-        self.assertEqual(json.loads(self.path.read_text()), {"theme": "gameboy"})
+        self.assertEqual(result, {"theme": "nes"})
+        self.assertEqual(hud_theme.current(self.path), "nes")
+        self.assertEqual(json.loads(self.path.read_text()), {"theme": "nes"})
 
     def test_unknown_themes_are_refused_and_change_nothing(self):
         hud_theme.choose({"theme": "snes"}, self.path)
@@ -34,13 +34,13 @@ class ThemeTest(unittest.TestCase):
 
     def test_broken_or_unknown_file_falls_back(self):
         self.path.parent.mkdir(parents=True)
-        for raw in ("{not json", '["gameboy"]', '{"theme": "vaporwave"}'):
+        for raw in ("{not json", '["nes"]', '{"theme": "vaporwave"}'):
             with self.subTest(raw=raw):
                 self.path.write_text(raw)
                 self.assertEqual(hud_theme.current(self.path), "cyberpunk")
 
     def test_every_theme_is_listed_once(self):
-        self.assertEqual(hud_theme.THEMES, ("cyberpunk", "gameboy", "snes"))
+        self.assertEqual(hud_theme.THEMES, ("cyberpunk", "nes", "snes"))
 
 
 if __name__ == "__main__":

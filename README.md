@@ -118,10 +118,10 @@ O tablet só envia o id de um item da lista atual, nunca um comando ou um caminh
 Na aba **TEMA** dos ATALHOS há três visuais:
 
 - **Cyberpunk** (padrão): neon ciano e magenta, com brilho e linhas de varredura.
-- **Game Boy** (8 bits): os quatro verdes da tela original e a fonte Press Start 2P. Alertas, botões armados e MIC/CAM desligados aparecem como blocos invertidos.
+- **NES** (8 bits): tela preta, caixas com borda branca grossa como as janelas de diálogo do Nintendo 8 bits, a paleta viva do console e a fonte Press Start 2P.
 - **RPG** (16 bits): janelas azuis com moldura branca e títulos dourados, como os menus dos RPGs de Super Nintendo.
 
-A escolha fica salva no notebook (`~/.config/netrunner-hud/theme.json`), e toda tela com o HUD aberto troca junto em até um segundo. Para ver um tema só numa tela, sem salvar, abra a página com `?theme=gameboy`.
+A escolha fica salva no notebook (`~/.config/netrunner-hud/theme.json`), e toda tela com o HUD aberto troca junto em até um segundo. Para ver um tema só numa tela, sem salvar, abra a página com `?theme=nes`.
 
 Para criar um tema, acrescente o nome em `THEMES` no `hud_theme.py` e no `index.html`. No CSS, crie um bloco `[data-theme="nome"]` com as cores em trio RGB (`--cyan-rgb: 0 240 255`, etc.) e as fontes, e, se quiser, regras `html[data-theme="nome"] …` para bordas e efeitos. Por fim, adicione um cartão na aba TEMA.
 
