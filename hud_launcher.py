@@ -119,18 +119,41 @@ def resolve_app(app_id):
         return info.get_name() if info else None
 
 
+ICON_THEME_SCHEMAS = ("org.cinnamon.desktop.interface", "org.gnome.desktop.interface")
+
+
+def _desktop_icon_theme_name(Gio):
+    source = Gio.SettingsSchemaSource.get_default()
+    for schema in ICON_THEME_SCHEMAS:
+        if source is not None and source.lookup(schema, True):
+            name = Gio.Settings.new(schema).get_string("icon-theme")
+            if name:
+                return name
+    return None
+
+
+def _icon_theme():
+    """A GTK icon theme that needs no display: the service starts at boot, before X is up,
+    and Gtk.IconTheme.get_default() then has no screen and finds nothing."""
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gio, Gtk
+    theme = Gtk.IconTheme.new()
+    name = _desktop_icon_theme_name(Gio)
+    if name:
+        theme.set_custom_theme(name)
+    return theme
+
+
 def find_icon(app_id):
-    """Path of the app's icon in the current icon theme, or None."""
+    """Path of the app's icon in the desktop's icon theme, or None."""
     with _gi_lock:  # GTK is not thread-safe; the HTTP server is
         info = _desktop_info(app_id)
         icon = info.get_icon() if info else None
         if icon is None:
             return None
         try:
-            import gi
-            gi.require_version("Gtk", "3.0")
-            from gi.repository import Gtk
-            found = Gtk.IconTheme.get_default().lookup_by_gicon(icon, ICON_SIZE, 0)
+            found = _icon_theme().lookup_by_gicon(icon, ICON_SIZE, 0)
         except (ImportError, ValueError, AttributeError):
             return None
         return found.get_filename() if found else None
