@@ -52,6 +52,7 @@
   --text-rgb: 184 246 255;
   --panel: rgb(var(--cyan-rgb) / .035);
   --on-accent: #fff;   /* text on a red or magenta fill (MIC off, armed buttons) */
+  --bright: #fff;      /* strongest text or mark on the page background */
   --chart-glow: 8;     /* canvas line glow, px; pixel themes set 0 */
   --mono: "Share Tech Mono", ui-monospace, monospace;
   --display: "Orbitron", "Share Tech Mono", sans-serif;
@@ -70,6 +71,7 @@
   --heat-ok: rgb(48 98 48);
   --panel: rgb(139 172 15);
   --on-accent: rgb(155 188 15);
+  --bright: rgb(15 56 15);
   --chart-glow: 0;
   --mono: "VT323 HUD", ui-monospace, monospace;
   --display: "Press Start HUD", "VT323 HUD", monospace;
@@ -87,6 +89,7 @@
   --heat-ok: rgb(112 200 255);
   --panel: linear-gradient(to bottom, #2a3cb4, #121a6a);
   --on-accent: #fff;
+  --bright: #fff;
   --chart-glow: 0;
   --mono: "VT323 HUD", ui-monospace, monospace;
   --display: "Pixelify HUD", "VT323 HUD", monospace;
@@ -187,7 +190,7 @@ canvas { width: 100%; display: block; }
 .pv-list table { width: 100%; border-collapse: collapse; font-size: 15px; table-layout: fixed; }
 .pv-list th { text-align: left; font-family: var(--display); font-size: 11px; letter-spacing: 2px; color: var(--magenta); padding: 4px 6px; position: sticky; top: 0; background: var(--bg); }
 .pv-list td { padding: 7px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid rgb(var(--cyan-rgb) / .08); }
-.pv-list tr.sel td { background: rgb(var(--magenta-rgb) / .16); color: var(--on-accent); }
+.pv-list tr.sel td { background: rgb(var(--magenta-rgb) / .16); color: var(--bright); }
 .pv-list tr.locked td:first-child { color: var(--dim); }
 .pv-list .r { text-align: right; }
 .pv-detail { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
@@ -211,7 +214,7 @@ canvas { width: 100%; display: block; }
   border: 1px solid var(--magenta); padding: 14px 26px; text-align: center; }
 #attn strong { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: 3px;
   color: var(--magenta); text-shadow: 0 0 12px var(--magenta), 2px 0 var(--cyan); }
-#attn b { display: block; margin-top: 6px; font-family: var(--mono); font-size: 15px; color: var(--on-accent);
+#attn b { display: block; margin-top: 6px; font-family: var(--mono); font-size: 15px; color: var(--bright);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #attn span { display: block; margin-top: 4px; font-size: 13px; color: var(--cyan); }
 html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 20px; } html.tablet #attn span { font-size: 16px; }
@@ -275,7 +278,8 @@ html.sketching #hud, html.sketching body::before, html.sketching body::after { d
   background: rgb(var(--bg-rgb) / .85); padding: 3px 8px; }
 #skMsg:empty { display: none; }
 .sk-swatch { width: 40px; height: 40px; border: 2px solid transparent; cursor: pointer; }
-.sk-swatch.on { border-color: var(--on-accent); box-shadow: 0 0 8px var(--on-accent); }
+.sk-swatch.on { border-color: var(--bright); box-shadow: 0 0 8px var(--bright); }
+html[data-theme="gameboy"] .sk-swatch.on, html[data-theme="snes"] .sk-swatch.on { outline: 3px solid var(--bright); outline-offset: 2px; }
 #skGallery { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 10px; align-content: start;
   grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #skGallery.hide, #skCanvas.hide { display: none; }
