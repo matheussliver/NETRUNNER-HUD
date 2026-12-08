@@ -96,11 +96,12 @@ class SnapshotTest(unittest.TestCase):
         handler = mock.Mock(spec=hud_server.Handler)
         handler.path = "/api/stats"
         with mock.patch.dict(hud_server._latest, {"cpu": {"total": 5}}, clear=True), \
-                mock.patch.object(hud_server._integrations, "snapshot", return_value={"docker": None}):
+                mock.patch.object(hud_server._integrations, "snapshot", return_value={"docker": None}), \
+                mock.patch.object(hud_server.hud_theme, "current", return_value="snes"):
             hud_server.Handler.do_GET(handler)
 
         body = handler._send.call_args.args[1]
-        self.assertEqual(body, b'{"cpu": {"total": 5}, "docker": null}')
+        self.assertEqual(body, b'{"cpu": {"total": 5}, "docker": null, "theme": "snes"}')
 
 
 if __name__ == "__main__":

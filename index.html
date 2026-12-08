@@ -4,37 +4,106 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05060a">
+<script>
+// apply the last theme before the first paint, so the page does not flash cyberpunk;
+// ?theme=NAME previews a theme on this screen only, without saving it
+(() => {
+  const preview = new URLSearchParams(location.search).get("theme");
+  let saved = null;
+  try { saved = localStorage.getItem("hud-theme"); } catch (e) { /* storage off */ }
+  document.documentElement.dataset.theme = preview || saved || "cyberpunk";
+  if (preview) document.documentElement.dataset.themePreview = "1";
+})();
+</script>
 <title>NETRUNNER HUD</title>
 <style>
 /* served by the HUD itself (fonts/, SIL Open Font License), so the panel loads without internet */
 @font-face { font-family: "Orbitron"; font-weight: 400 900; font-display: swap; src: url(/fonts/orbitron.woff2) format("woff2"); }
 @font-face { font-family: "Share Tech Mono"; font-weight: 400; font-display: swap; src: url(/fonts/share-tech-mono.woff2) format("woff2"); }
-:root {
-  --bg: #05060a;
-  --panel: rgba(0, 240, 255, 0.035);
-  --cyan: #00f0ff;
-  --magenta: #ff2bd6;
-  --yellow: #f8e71c;
-  --red: #ff3355;
-  --green: #39ff88;
-  --dim: #6a93a3;
-  --text: #b8f6ff;
+/* pixel fonts for the retro themes, scaled so the same px sizes fit the layout */
+@font-face { font-family: "Press Start HUD"; font-display: swap; size-adjust: 66.7%; src: url(/fonts/press-start-2p.woff2) format("woff2"); }
+@font-face { font-family: "VT323 HUD"; font-display: swap; size-adjust: 128%; src: url(/fonts/vt323.woff2) format("woff2"); }
+@font-face { font-family: "Pixelify HUD"; font-weight: 400 700; font-display: swap; size-adjust: 92%; src: url(/fonts/pixelify-sans.woff2) format("woff2"); }
+/* THEMES. Colors are "R G B" triplets, so a theme only swaps those and every translucent
+   rgb(var(--x-rgb) / a) follows. Declared on [data-theme] (not only html) so the previews in
+   ATALHOS > TEMA can show another theme than the page. Structural changes per theme are
+   html[data-theme=...] rules at the end of this style block. */
+:root, [data-theme] {
+  --bg: rgb(var(--bg-rgb));
+  --cyan: rgb(var(--cyan-rgb));
+  --magenta: rgb(var(--magenta-rgb));
+  --yellow: rgb(var(--yellow-rgb));
+  --red: rgb(var(--red-rgb));
+  --green: rgb(var(--green-rgb));
+  --dim: rgb(var(--dim-rgb));
+  --text: rgb(var(--text-rgb));
+  --heat-ok: var(--cyan);    /* bars: normal, warm (60%+) and hot (85%+) */
+  --heat-warm: var(--yellow);
+  --heat-hot: var(--red);
+}
+:root, [data-theme="cyberpunk"] {
+  --bg-rgb: 5 6 10;
+  --cyan-rgb: 0 240 255;
+  --magenta-rgb: 255 43 214;
+  --yellow-rgb: 248 231 28;
+  --red-rgb: 255 51 85;
+  --green-rgb: 57 255 136;
+  --dim-rgb: 106 147 163;
+  --text-rgb: 184 246 255;
+  --panel: rgb(var(--cyan-rgb) / .035);
+  --on-accent: #fff;   /* text on a red or magenta fill (MIC off, armed buttons) */
+  --chart-glow: 8;     /* canvas line glow, px; pixel themes set 0 */
   --mono: "Share Tech Mono", ui-monospace, monospace;
   --display: "Orbitron", "Share Tech Mono", sans-serif;
+}
+/* GAME BOY (8 bits): the four greens of the original screen. Every text is the darkest
+   green; states that were colors elsewhere (hot, off, armed) are inverted blocks. */
+[data-theme="gameboy"] {
+  --bg-rgb: 155 188 15;
+  --cyan-rgb: 15 56 15;
+  --magenta-rgb: 15 56 15;
+  --yellow-rgb: 15 56 15;
+  --red-rgb: 15 56 15;
+  --green-rgb: 48 98 48;
+  --dim-rgb: 48 98 48;
+  --text-rgb: 15 56 15;
+  --heat-ok: rgb(48 98 48);
+  --panel: rgb(139 172 15);
+  --on-accent: rgb(155 188 15);
+  --chart-glow: 0;
+  --mono: "VT323 HUD", ui-monospace, monospace;
+  --display: "Press Start HUD", "VT323 HUD", monospace;
+}
+/* SNES RPG (16 bits): blue menu windows with a white frame, gold headings */
+[data-theme="snes"] {
+  --bg-rgb: 4 6 28;
+  --cyan-rgb: 248 248 248;
+  --magenta-rgb: 248 208 96;
+  --yellow-rgb: 248 208 96;
+  --red-rgb: 255 96 96;
+  --green-rgb: 112 240 128;
+  --dim-rgb: 168 180 232;
+  --text-rgb: 240 240 255;
+  --heat-ok: rgb(112 200 255);
+  --panel: linear-gradient(to bottom, #2a3cb4, #121a6a);
+  --on-accent: #fff;
+  --chart-glow: 0;
+  --mono: "VT323 HUD", ui-monospace, monospace;
+  --display: "Pixelify HUD", "VT323 HUD", monospace;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--mono); overflow: hidden; }
 body {
   background:
-    linear-gradient(rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(90deg, rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
-    radial-gradient(ellipse at 50% 120%, rgba(255,43,214,.18), transparent 60%),
+    linear-gradient(rgb(var(--cyan-rgb) / .05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(var(--cyan-rgb) / .05) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(ellipse at 50% 120%, rgb(var(--magenta-rgb) / .18), transparent 60%),
     var(--bg);
 }
 body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 10;
   background: repeating-linear-gradient(to bottom, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
 body::before { content: ""; position: fixed; left: 0; right: 0; height: 30%; z-index: 9; pointer-events: none;
-  background: linear-gradient(to bottom, transparent, rgba(0,240,255,.05), transparent); animation: sweep 7s linear infinite; }
+  background: linear-gradient(to bottom, transparent, rgb(var(--cyan-rgb) / .05), transparent); animation: sweep 7s linear infinite; }
 @keyframes sweep { from { top: -30%; } to { top: 100%; } }
 
 #hud { position: absolute; inset: 6px; display: grid; gap: 6px;
@@ -51,29 +120,29 @@ header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px;
 }
 header .host { color: var(--magenta); }
 header .spacer { flex: 1; }
-#clock { font-family: var(--display); color: var(--yellow); font-size: 14px; text-shadow: 0 0 6px rgba(248,231,28,.6); }
+#clock { font-family: var(--display); color: var(--yellow); font-size: 14px; text-shadow: 0 0 6px rgb(var(--yellow-rgb) / .6); }
 .tag { padding: 1px 6px; border: 1px solid currentColor; }
 .ok { color: var(--green); } .bad { color: var(--red); } .blink { animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .2; } }
 
 .col { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
-.panel { position: relative; background: var(--panel); border: 1px solid rgba(0,240,255,.35); padding: 5px 7px 6px; min-height: 0;
+.panel { position: relative; background: var(--panel); border: 1px solid rgb(var(--cyan-rgb) / .35); padding: 5px 7px 6px; min-height: 0;
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
 .panel::before { content: ""; position: absolute; top: 0; left: 0; width: 26px; height: 2px; background: var(--magenta); box-shadow: 0 0 6px var(--magenta); }
 .panel.grow { flex: 1; overflow: hidden; }
 .title { font-family: var(--display); font-size: 8.5px; letter-spacing: 2px; color: var(--magenta); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 4px; white-space: nowrap; }
 .title span:last-child { color: var(--dim); font-family: var(--mono); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
-.big { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; color: var(--cyan); text-shadow: 0 0 10px rgba(0,240,255,.7); }
+.big { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; color: var(--cyan); text-shadow: 0 0 10px rgb(var(--cyan-rgb) / .7); }
 .big small { font-size: 12px; color: var(--dim); }
-.big.mag { color: var(--magenta); text-shadow: 0 0 10px rgba(255,43,214,.7); }
+.big.mag { color: var(--magenta); text-shadow: 0 0 10px rgb(var(--magenta-rgb) / .7); }
 .row { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; gap: 6px; white-space: nowrap; }
 .row b { font-weight: normal; color: var(--cyan); }
-.bar { height: 6px; background: rgba(0,240,255,.08); margin: 3px 0 5px; position: relative; overflow: hidden; }
+.bar { height: 6px; background: rgb(var(--cyan-rgb) / .08); margin: 3px 0 5px; position: relative; overflow: hidden; }
 .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); transition: width .6s ease, background .6s; }
 .bar.seg i { background: repeating-linear-gradient(90deg, var(--c, var(--cyan)) 0 5px, transparent 5px 7px); box-shadow: none; }
 canvas { width: 100%; display: block; }
 #cores { display: grid; gap: 2px; height: 40px; align-items: end; margin-top: 4px; overflow: hidden; }
-#cores i { display: block; background: var(--cyan); box-shadow: 0 -200px 0 0 rgba(0,240,255,.07), 0 0 4px var(--cyan); min-height: 2px; transition: height .5s, background .5s; }
+#cores i { display: block; background: var(--cyan); box-shadow: 0 -200px 0 0 rgb(var(--cyan-rgb) / .07), 0 0 4px var(--cyan); min-height: 2px; transition: height .5s, background .5s; }
 .temp { display: grid; grid-template-columns: 28px 1fr 38px; align-items: center; gap: 5px; font-size: 11px; margin: 2px 0; }
 .temp .bar { margin: 0; height: 7px; }
 .temp b { text-align: right; font-weight: normal; }
@@ -88,16 +157,16 @@ canvas { width: 100%; display: block; }
 .hot { color: var(--red) !important; text-shadow: 0 0 6px var(--red); }
 .warm { color: var(--yellow) !important; }
 
-#tap { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5,6,10,.82);
+#tap { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgb(var(--bg-rgb) / .82);
   font-family: var(--display); color: var(--cyan); letter-spacing: 3px; font-size: 14px; text-align: center; }
 #tap small { display: block; margin-top: 8px; color: var(--dim); font-family: var(--mono); letter-spacing: 0; }
 #tap.hide, #alert.hide { display: none; }
 #alert { position: fixed; inset: 0; z-index: 16; pointer-events: none; display: grid; place-items: center;
-  border: 4px solid var(--red); box-shadow: inset 0 0 80px rgba(255,51,85,.55); animation: alarm 1s steps(2) infinite; }
-#alert div { background: rgba(5,6,10,.88); border: 1px solid var(--red); padding: 10px 22px; text-align: center; }
+  border: 4px solid var(--red); box-shadow: inset 0 0 80px rgb(var(--red-rgb) / .55); animation: alarm 1s steps(2) infinite; }
+#alert div { background: rgb(var(--bg-rgb) / .88); border: 1px solid var(--red); padding: 10px 22px; text-align: center; }
 #alert strong { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: 3px; color: var(--red); text-shadow: 0 0 12px var(--red), 2px 0 var(--yellow); }
 #alert span { font-size: 13px; color: var(--yellow); }
-@keyframes alarm { 50% { border-color: transparent; box-shadow: inset 0 0 30px rgba(255,51,85,.2); } }
+@keyframes alarm { 50% { border-color: transparent; box-shadow: inset 0 0 30px rgb(var(--red-rgb) / .2); } }
 
 
 /* ---- PROC::INSPECT: second HUD screen for process detail + kill ---- */
@@ -105,54 +174,54 @@ canvas { width: 100%; display: block; }
 .a-proc .title span:last-child::after { content: " »"; color: var(--magenta); }
 #procView { position: fixed; inset: 0; z-index: 12; display: grid; gap: 8px; padding: 8px;
   grid-template-columns: 1.25fr 1fr; grid-template-rows: auto minmax(0, 1fr);
-  background: linear-gradient(rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(90deg, rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); }
+  background: linear-gradient(rgb(var(--cyan-rgb) / .05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(var(--cyan-rgb) / .05) 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); }
 #procView.hide { display: none; }
 .pv-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--magenta); padding-bottom: 6px; }
 .pv-head .logo { font-size: 18px; }
-.pv-btn { font-family: var(--mono); font-size: 15px; color: var(--cyan); background: rgba(0,240,255,.06);
-  border: 1px solid rgba(0,240,255,.4); padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.pv-btn { font-family: var(--mono); font-size: 15px; color: var(--cyan); background: rgb(var(--cyan-rgb) / .06);
+  border: 1px solid rgb(var(--cyan-rgb) / .4); padding: 8px 14px; min-height: 40px; cursor: pointer; }
 .pv-btn.on { color: var(--bg); background: var(--cyan); }
 .pv-btn:disabled { opacity: .3; cursor: default; }
 .pv-list { overflow-y: auto; }
 .pv-list table { width: 100%; border-collapse: collapse; font-size: 15px; table-layout: fixed; }
 .pv-list th { text-align: left; font-family: var(--display); font-size: 11px; letter-spacing: 2px; color: var(--magenta); padding: 4px 6px; position: sticky; top: 0; background: var(--bg); }
-.pv-list td { padding: 7px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid rgba(0,240,255,.08); }
-.pv-list tr.sel td { background: rgba(255,43,214,.16); color: #fff; }
+.pv-list td { padding: 7px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid rgb(var(--cyan-rgb) / .08); }
+.pv-list tr.sel td { background: rgb(var(--magenta-rgb) / .16); color: var(--on-accent); }
 .pv-list tr.locked td:first-child { color: var(--dim); }
 .pv-list .r { text-align: right; }
 .pv-detail { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.pv-name { font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--cyan); text-shadow: 0 0 8px rgba(0,240,255,.6); word-break: break-all; }
+.pv-name { font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--cyan); text-shadow: 0 0 8px rgb(var(--cyan-rgb) / .6); word-break: break-all; }
 .pv-detail .row { font-size: 15px; }
 .pv-cmd { flex: 1; min-height: 60px; overflow-y: auto; font-size: 13px; color: var(--text); background: rgba(0,0,0,.35);
-  border: 1px solid rgba(0,240,255,.2); padding: 8px; word-break: break-all; white-space: pre-wrap; }
+  border: 1px solid rgb(var(--cyan-rgb) / .2); padding: 8px; word-break: break-all; white-space: pre-wrap; }
 .pv-actions { display: flex; gap: 10px; }
 .pv-actions .pv-btn { flex: 1; min-height: 52px; font-size: 16px; }
-.pv-actions .term { color: var(--yellow); border-color: rgba(248,231,28,.5); }
-.pv-actions .kill { color: var(--red); border-color: rgba(255,51,85,.6); }
-.pv-actions .arm { background: var(--red); color: #fff; animation: blink .5s steps(2) infinite; }
+.pv-actions .term { color: var(--yellow); border-color: rgb(var(--yellow-rgb) / .5); }
+.pv-actions .kill { color: var(--red); border-color: rgb(var(--red-rgb) / .6); }
+.pv-actions .arm { background: var(--red); color: var(--on-accent); animation: blink .5s steps(2) infinite; }
 #pvMsg { min-height: 20px; font-size: 14px; }
 
 /* ---- CLAUDE aguardando: centred alarm like the temperature one, pulsing magenta.
    The frame lets touches through; only the box takes a tap (to dismiss). Below #alert and #tap. ---- */
 #attn { position: fixed; inset: 0; z-index: 15; pointer-events: none; display: grid; place-items: center;
-  border: 4px solid var(--magenta); box-shadow: inset 0 0 80px rgba(255,43,214,.5); animation: attnPulse 1.6s ease-in-out infinite; }
+  border: 4px solid var(--magenta); box-shadow: inset 0 0 80px rgb(var(--magenta-rgb) / .5); animation: attnPulse 1.6s ease-in-out infinite; }
 #attn.hide { display: none; }
-#attn div { pointer-events: auto; cursor: pointer; max-width: 80vw; background: rgba(5,6,10,.9);
+#attn div { pointer-events: auto; cursor: pointer; max-width: 80vw; background: rgb(var(--bg-rgb) / .9);
   border: 1px solid var(--magenta); padding: 14px 26px; text-align: center; }
 #attn strong { display: block; font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: 3px;
   color: var(--magenta); text-shadow: 0 0 12px var(--magenta), 2px 0 var(--cyan); }
-#attn b { display: block; margin-top: 6px; font-family: var(--mono); font-size: 15px; color: #fff;
+#attn b { display: block; margin-top: 6px; font-family: var(--mono); font-size: 15px; color: var(--on-accent);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #attn span { display: block; margin-top: 4px; font-size: 13px; color: var(--cyan); }
 html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 20px; } html.tablet #attn span { font-size: 16px; }
-@keyframes attnPulse { 50% { border-color: rgba(255,43,214,.15); box-shadow: inset 0 0 24px rgba(255,43,214,.15); } }
+@keyframes attnPulse { 50% { border-color: rgb(var(--magenta-rgb) / .15); box-shadow: inset 0 0 24px rgb(var(--magenta-rgb) / .15); } }
 
 /* ---- ATALHOS: tabs for apps, projects, system (lock/suspend/reboot/power off) and audio output.
    Below #tap (z 20), so the wake tap lands on JACK-IN ---- */
 #quickView { position: fixed; inset: 0; z-index: 14; display: flex; flex-direction: column; gap: 12px; padding: 8px;
-  background: linear-gradient(rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(90deg, rgba(0,240,255,.05) 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); }
+  background: linear-gradient(rgb(var(--cyan-rgb) / .05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(var(--cyan-rgb) / .05) 1px, transparent 1px) 0 0 / 24px 24px, var(--bg); }
 #quickView.hide { display: none; }
 .qk-tabs { display: flex; gap: 10px; margin-left: auto; }
 .qk-tabs .pv-btn { min-height: 52px; min-width: 132px; font-size: 17px; letter-spacing: 1px; }
@@ -165,7 +234,7 @@ html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 2
 .qk-glyph { display: grid; place-items: center; font-family: var(--display); font-size: 40px; border: 1px solid currentColor; }
 .qk-app span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qk-proj { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
-  border-bottom: 1px solid rgba(0,240,255,.15); padding-bottom: 10px; }
+  border-bottom: 1px solid rgb(var(--cyan-rgb) / .15); padding-bottom: 10px; }
 .qk-proj b { font-family: var(--mono); font-weight: normal; font-size: 19px; color: var(--cyan); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qk-proj small { display: block; font-size: 12px; color: var(--dim); }
 .qk-proj .pv-btn { min-height: 56px; min-width: 150px; font-size: 16px; }
@@ -174,7 +243,7 @@ html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 2
 .qk-sys { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .qk-sys .pv-btn { flex: 1; min-height: 76px; font-size: 20px; }
 .qk-sys .pv-btn svg { width: 24px; height: 24px; fill: currentColor; vertical-align: -5px; margin-right: 8px; }
-.qk-sys .arm { background: var(--red); color: #fff; border-color: var(--red); animation: blink .5s steps(2) infinite; }
+.qk-sys .arm { background: var(--red); color: var(--on-accent); border-color: var(--red); animation: blink .5s steps(2) infinite; }
 #qkMsg { min-height: 20px; font-size: 14px; }
 .qk-audio { gap: 10px; }  /* a .qk-pane: the pane rules decide whether it shows */
 #qkOutputs { display: flex; gap: 14px; }
@@ -186,13 +255,13 @@ html.tablet #attn strong { font-size: 34px; } html.tablet #attn b { font-size: 2
 html.tablet .sk-open { display: inline-block; padding: 4px 8px; }
 /* MIC / CAM: call privacy at one tap from the main HUD; red means the device is off */
 .priv { color: var(--cyan) !important; }
-.priv.off { color: #fff !important; background: var(--red) !important; border-color: var(--red); }
+.priv.off { color: var(--on-accent) !important; background: var(--red) !important; border-color: var(--red); }
 .priv.na { color: var(--dim) !important; }
 .qk-call { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .qk-call .pv-btn { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 26px; }
 .qk-call .pv-btn svg { width: 72px; height: 72px; fill: currentColor; }
 .qk-call .pv-btn small { font-size: 16px; letter-spacing: 1px; }
-.qk-call .pv-btn.off { background: var(--red); color: #fff; border-color: var(--red); }
+.qk-call .pv-btn.off { background: var(--red); color: var(--on-accent); border-color: var(--red); }
 #sketchView { position: fixed; inset: 0; z-index: 13; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--bg); }
 #sketchView.hide { display: none; }
 /* while sketching, stop painting the HUD underneath so the pen gets the GPU */
@@ -203,21 +272,21 @@ html.sketching #hud, html.sketching body::before, html.sketching body::after { d
 .sk-bar .pv-btn { padding: 8px 9px; white-space: nowrap; }
 /* status floats over the bottom of the pad, so long messages never push the toolbar onto two lines */
 #skMsg { position: absolute; left: 18px; bottom: 16px; pointer-events: none; font-size: 14px;
-  background: rgba(10,13,20,.85); padding: 3px 8px; }
+  background: rgb(var(--bg-rgb) / .85); padding: 3px 8px; }
 #skMsg:empty { display: none; }
 .sk-swatch { width: 40px; height: 40px; border: 2px solid transparent; cursor: pointer; }
-.sk-swatch.on { border-color: #fff; box-shadow: 0 0 8px #fff; }
+.sk-swatch.on { border-color: var(--on-accent); box-shadow: 0 0 8px var(--on-accent); }
 #skGallery { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 10px; align-content: start;
   grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #skGallery.hide, #skCanvas.hide { display: none; }
-.sk-item { position: relative; padding: 0; background: #0a0d14; border: 1px solid rgba(0,240,255,.35); cursor: pointer;
+.sk-item { position: relative; padding: 0; background: #0a0d14; border: 1px solid rgb(var(--cyan-rgb) / .35); cursor: pointer;
   font-family: var(--mono); color: var(--dim); text-align: left; }
 .sk-item img { display: block; width: 100%; aspect-ratio: 10 / 7; object-fit: contain; }
 .sk-item span { display: block; padding: 4px 6px; font-size: 13px; }
 .sk-item.arm { border-color: var(--red); }
-.sk-item.arm span { color: #fff; background: var(--red); }
+.sk-item.arm span { color: var(--on-accent); background: var(--red); }
 .sk-empty { grid-column: 1 / -1; padding: 30px; text-align: center; }
-#skCanvas { flex: 1; min-height: 0; width: 100%; touch-action: none; border: 1px solid rgba(0,240,255,.3);
+#skCanvas { flex: 1; min-height: 0; width: 100%; touch-action: none; border: 1px solid rgb(var(--cyan-rgb) / .3);
   background: #0a0d14; cursor: crosshair; }
 
 /* ---- tablet layout: 9.7" 4:3 screen, larger type, 3 wide columns ---- */
@@ -275,17 +344,17 @@ html.tablet .a-media { grid-area: media; } html.tablet .a-sys { grid-area: sys; 
 .md-title { font-size: 16px; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
 .md-ctl { display: flex; gap: 10px; margin-top: 4px; }
 .md-ctl button { flex: 1; min-height: 46px; font-size: 22px; font-family: var(--mono); color: var(--cyan);
-  background: rgba(0,240,255,.06); border: 1px solid rgba(0,240,255,.4); cursor: pointer;
+  background: rgb(var(--cyan-rgb) / .06); border: 1px solid rgb(var(--cyan-rgb) / .4); cursor: pointer;
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); }
 .md-ctl button svg { width: 26px; height: 26px; fill: currentColor; vertical-align: middle; filter: drop-shadow(0 0 4px currentColor); }
-.md-ctl button:active { background: rgba(255,43,214,.25); border-color: var(--magenta); }
+.md-ctl button:active { background: rgb(var(--magenta-rgb) / .25); border-color: var(--magenta); }
 .md-ctl button:disabled { opacity: .35; }
 #mdPlay.playing { color: var(--magenta); }
 /* volume row: kept out of .md-ctl, whose buttons are disabled when no player is open */
 .md-vol { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .md-vol.off { opacity: .35; pointer-events: none; }
-#volMute { width: 44px; height: 32px; flex: none; color: var(--cyan); background: rgba(0,240,255,.06);
-  border: 1px solid rgba(0,240,255,.4); cursor: pointer; padding: 0; }
+#volMute { width: 44px; height: 32px; flex: none; color: var(--cyan); background: rgb(var(--cyan-rgb) / .06);
+  border: 1px solid rgb(var(--cyan-rgb) / .4); cursor: pointer; padding: 0; }
 #volMute svg { width: 20px; height: 20px; fill: currentColor; vertical-align: middle; }
 #volMute.muted { color: var(--magenta); border-color: var(--magenta); }
 #volTrack { flex: 1; height: 32px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
@@ -299,6 +368,68 @@ html.tablet .md-ctl button { min-height: 40px; }
 @media (orientation: portrait) {
   html:not(.tablet) #hud { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr 1fr; }
 }
+
+/* ---- retro themes: what changes besides colors and fonts ---- */
+html[data-theme="gameboy"] *, html[data-theme="gameboy"] *::before, html[data-theme="gameboy"] *::after,
+html[data-theme="snes"] *, html[data-theme="snes"] *::before, html[data-theme="snes"] *::after { text-shadow: none !important; box-shadow: none !important; }
+html[data-theme="gameboy"] body::before, html[data-theme="gameboy"] body::after,
+html[data-theme="snes"] body::before, html[data-theme="snes"] body::after,
+html[data-theme="gameboy"] .panel::before, html[data-theme="snes"] .panel::before { display: none; }
+html[data-theme="gameboy"] .logo, html[data-theme="snes"] .logo { animation: none; }
+html[data-theme="gameboy"] .panel, html[data-theme="snes"] .panel,
+html[data-theme="gameboy"] .md-ctl button, html[data-theme="snes"] .md-ctl button { clip-path: none; }
+html[data-theme="gameboy"] .big, html[data-theme="gameboy"] .logo, html[data-theme="gameboy"] .title { letter-spacing: 0; }
+
+html[data-theme="gameboy"] body {
+  background: repeating-linear-gradient(90deg, rgb(15 56 15 / .05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(rgb(15 56 15 / .05) 0 1px, transparent 1px 3px), var(--bg); }
+html[data-theme="gameboy"] header, html[data-theme="gameboy"] .pv-head, html[data-theme="gameboy"] .sk-bar { border-bottom: 3px solid var(--text); }
+html[data-theme="gameboy"] .panel { background: var(--panel); border: 3px solid var(--text); box-shadow: 4px 4px 0 var(--dim) !important; }
+html[data-theme="gameboy"] .bar { background: rgb(15 56 15 / .12); outline: 1px solid rgb(15 56 15 / .5); }
+html[data-theme="gameboy"] .pv-btn, html[data-theme="gameboy"] .md-ctl button, html[data-theme="gameboy"] #volMute,
+html[data-theme="gameboy"] .tag { border: 2px solid var(--text); background: var(--panel); color: var(--text); }
+html[data-theme="gameboy"] .pv-btn.on, html[data-theme="gameboy"] .md-ctl button:active { background: var(--text); color: var(--on-accent); }
+html[data-theme="gameboy"] .hot, html[data-theme="gameboy"] .tag.bad { background: var(--text); color: var(--on-accent) !important; padding: 0 3px; }
+html[data-theme="gameboy"] .dot { background: transparent; outline: 1px solid var(--text); }
+html[data-theme="gameboy"] .dot.on { background: var(--green); }
+html[data-theme="gameboy"] .dot.err, html[data-theme="gameboy"] .dot.wait { background: var(--text); }
+html[data-theme="gameboy"] #cores i { background: var(--heat-ok); }
+html[data-theme="gameboy"] .pv-list tr.sel td { background: var(--text); color: var(--on-accent); }
+
+html[data-theme="snes"] body { background: radial-gradient(ellipse at 50% 0%, #10184a, transparent 70%), var(--bg); }
+html[data-theme="snes"] header, html[data-theme="snes"] .pv-head, html[data-theme="snes"] .sk-bar { border-bottom: 2px solid var(--magenta); }
+html[data-theme="snes"] .panel, html[data-theme="snes"] .pv-btn, html[data-theme="snes"] .md-ctl button, html[data-theme="snes"] #volMute {
+  background: var(--panel); border: 3px solid #e8e8f4; border-radius: 7px; outline: 2px solid #000; outline-offset: -1px; }
+html[data-theme="snes"] .pv-btn, html[data-theme="snes"] .md-ctl button, html[data-theme="snes"] #volMute { color: var(--text); }
+html[data-theme="snes"] .pv-btn.on { color: var(--magenta); }
+html[data-theme="snes"] .qk-tabs .pv-btn.on::before { content: "\25B6 "; }
+html[data-theme="snes"] .tag { border-radius: 5px; }
+html.tablet[data-theme="snes"] .title { font-size: 15px; }
+html[data-theme="snes"] .bar { background: rgb(0 0 30 / .55); border-radius: 2px; }
+html[data-theme="snes"] .big, html[data-theme="snes"] .row, html[data-theme="snes"] .title { text-shadow: 2px 2px 0 rgb(0 0 20 / .8) !important; }
+html[data-theme="snes"] .qk-call .pv-btn.off, html[data-theme="snes"] .qk-sys .arm, html[data-theme="snes"] .priv.off { background: var(--red); }
+
+/* armed (confirm) and off buttons must stay loud in every theme */
+html[data-theme="gameboy"] .pv-btn.arm, html[data-theme="gameboy"] .pv-btn.off,
+html[data-theme="snes"] .pv-btn.arm, html[data-theme="snes"] .pv-btn.off { background: var(--red); color: var(--on-accent); border-color: var(--red); }
+html[data-theme="snes"] #quickView, html[data-theme="snes"] #procView { background: radial-gradient(ellipse at 50% 0%, #10184a, transparent 70%), var(--bg); }
+
+/* ---- ATALHOS > TEMA: one card per theme, each drawn in its own theme ---- */
+.qk-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.qk-theme { padding: 0; border: 3px solid transparent; background: none; cursor: pointer; text-align: left; }
+.qk-theme.on { border-color: var(--magenta); }
+.th-card { display: flex; flex-direction: column; gap: 10px; min-height: 260px; padding: 16px; color: var(--text); background: var(--bg); }
+.th-card b { font-family: var(--display); font-size: 22px; color: var(--cyan); font-weight: 800; }
+.th-card small { font-family: var(--mono); font-size: 16px; color: var(--magenta); letter-spacing: 1px; }
+.th-win { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--panel); border: 2px solid var(--cyan); }
+.th-win span { font-family: var(--mono); font-size: 17px; color: var(--text); }
+.th-win em { font-style: normal; font-family: var(--display); font-size: 34px; color: var(--cyan); }
+.th-bar { height: 10px; background: rgb(var(--dim-rgb) / .3); }
+.th-bar i { display: block; height: 100%; width: 62%; background: var(--heat-ok); }
+.th-dots { display: flex; gap: 6px; }
+.th-dots i { width: 22px; height: 22px; }
+.qk-theme.on .th-card small::after { content: "  \2714 ATIVO"; }
+html.tablet .qk-tabs .pv-btn { min-width: 108px; }
 </style>
 </head>
 <body>
@@ -445,6 +576,7 @@ html.tablet .md-ctl button { min-height: 40px; }
       <button class="pv-btn" data-tab="call">CHAMADA</button>
       <button class="pv-btn" data-tab="system">SISTEMA</button>
       <button class="pv-btn" data-tab="audio">ÁUDIO</button>
+      <button class="pv-btn" data-tab="theme">TEMA</button>
     </nav>
   </div>
   <section class="qk-pane" data-pane="apps"><div id="qkApps" class="qk-apps"></div></section>
@@ -467,6 +599,25 @@ html.tablet .md-ctl button { min-height: 40px; }
   <section class="qk-pane qk-audio" data-pane="audio">
     <span class="qk-label">SAÍDA DE ÁUDIO</span>
     <div id="qkOutputs"><span class="d">carregando…</span></div>
+  </section>
+  <section class="qk-pane" data-pane="theme">
+    <div class="qk-themes">
+      <button class="qk-theme" data-pick="cyberpunk"><span class="th-card" data-theme="cyberpunk">
+        <b>NETRUNNER</b><small>CYBERPUNK</small>
+        <span class="th-win"><span>CPU::CORE</span><em>42%</em><span class="th-bar"><i></i></span>
+          <span class="th-dots"><i style="background:var(--cyan)"></i><i style="background:var(--magenta)"></i><i style="background:var(--yellow)"></i><i style="background:var(--green)"></i></span></span>
+      </span></button>
+      <button class="qk-theme" data-pick="gameboy"><span class="th-card" data-theme="gameboy">
+        <b>GAME BOY</b><small>8 BITS</small>
+        <span class="th-win"><span>CPU::CORE</span><em>42%</em><span class="th-bar"><i></i></span>
+          <span class="th-dots"><i style="background:#0f380f"></i><i style="background:#306230"></i><i style="background:#8bac0f"></i><i style="background:#9bbc0f;outline:1px solid #0f380f"></i></span></span>
+      </span></button>
+      <button class="qk-theme" data-pick="snes"><span class="th-card" data-theme="snes">
+        <b>RPG</b><small>16 BITS</small>
+        <span class="th-win"><span>CPU::CORE</span><em>42%</em><span class="th-bar"><i></i></span>
+          <span class="th-dots"><i style="background:#2a3cb4"></i><i style="background:#f8d060"></i><i style="background:#70c8ff"></i><i style="background:#f0f0ff"></i></span></span>
+      </span></button>
+    </div>
   </section>
   <span id="qkMsg" class="d"></span>
 </div>
@@ -546,7 +697,7 @@ const fmtUptime = (s) => {
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return d ? `${d}d ${h}h` : `${h}h ${String(m).padStart(2, "0")}m`;
 };
-const heatColor = (pct) => pct >= 85 ? "var(--red)" : pct >= 60 ? "var(--yellow)" : "var(--cyan)";
+const heatColor = (pct) => pct >= 85 ? "var(--heat-hot)" : pct >= 60 ? "var(--heat-warm)" : "var(--heat-ok)";
 const pushCapped = (arr, value) => { arr.push(value); if (arr.length > HISTORY) arr.shift(); };
 
 function rows(table, items, toCells) {
@@ -573,6 +724,11 @@ function setTemp(key, value, max) {
   bar.style.background = heatColor(pct);
 }
 
+// canvas colors cannot use var(): read the current theme's "R G B" triplets instead
+const themeVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const tone = (name, alpha = 1) => `rgba(${themeVar(`--${name}-rgb`).split(/\s+/).join(",")},${alpha})`;
+const chartGlow = () => Number(themeVar("--chart-glow")) || 0;
+
 function drawChart(canvas, series) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth;
@@ -583,7 +739,7 @@ function drawChart(canvas, series) {
   canvas.width = w * dpr; canvas.height = h * dpr;
   const ctx = canvas.getContext("2d");
   ctx.scale(dpr, dpr);
-  ctx.strokeStyle = "rgba(0,240,255,.08)"; ctx.lineWidth = 1;
+  ctx.strokeStyle = tone("cyan", .08); ctx.lineWidth = 1;
   for (let y = 0; y <= 4; y += 1) { ctx.beginPath(); ctx.moveTo(0, y * h / 4); ctx.lineTo(w, y * h / 4); ctx.stroke(); }
   const peak = Math.max(1, ...series.flatMap((s) => s.data));
   const step = w / (HISTORY - 1);
@@ -593,11 +749,12 @@ function drawChart(canvas, series) {
     const yOf = (v) => h - (v / (s.max || peak)) * (h - 2) - 1;
     ctx.beginPath();
     s.data.forEach((v, i) => (i ? ctx.lineTo(x0 + i * step, yOf(v)) : ctx.moveTo(x0, yOf(v))));
-    ctx.strokeStyle = s.color; ctx.lineWidth = 1.6; ctx.shadowColor = s.color; ctx.shadowBlur = 8; ctx.stroke();
+    const color = tone(s.tone);
+    ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.shadowColor = color; ctx.shadowBlur = chartGlow(); ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.lineTo(w, h); ctx.lineTo(x0, h); ctx.closePath();
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, s.fill); grad.addColorStop(1, "transparent");
+    grad.addColorStop(0, tone(s.tone, s.fill)); grad.addColorStop(1, "transparent");
     ctx.fillStyle = grad; ctx.fill();
   }
 }
@@ -643,10 +800,10 @@ function renderSystem(s) {
   pushCapped(cpuHistory, s.cpu.total);
   pushCapped(rxHistory, s.net.rx_bps);
   pushCapped(txHistory, s.net.tx_bps);
-  drawChart($("cpuChart"), [{ data: cpuHistory, max: 100, color: "#00f0ff", fill: "rgba(0,240,255,.25)" }]);
+  drawChart($("cpuChart"), [{ data: cpuHistory, max: 100, tone: "cyan", fill: .25 }]);
   drawChart($("netChart"), [
-    { data: rxHistory, color: "#00f0ff", fill: "rgba(0,240,255,.18)" },
-    { data: txHistory, color: "#ff2bd6", fill: "rgba(255,43,214,.15)" },
+    { data: rxHistory, tone: "cyan", fill: .18 },
+    { data: txHistory, tone: "magenta", fill: .15 },
   ]);
 }
 
@@ -1247,6 +1404,43 @@ async function loadLauncher() {
   }
 }
 
+// ---- TEMA: saved on the laptop; every screen follows it through /api/stats ----
+const THEMES = ["cyberpunk", "gameboy", "snes"];
+const THEME_SETTLE_MS = 3000;  // a stats reply already on its way may still carry the old theme
+let themePickedAt = 0;
+
+function applyTheme(name) {
+  if (!THEMES.includes(name)) return;
+  const root = document.documentElement;
+  if (root.dataset.theme !== name) root.dataset.theme = name;
+  if (!root.dataset.themePreview) {
+    try { localStorage.setItem("hud-theme", name); } catch (e) { /* storage off */ }
+  }
+  document.querySelector('meta[name="theme-color"]').content = themeVar("--bg") || "#05060a";
+  document.querySelectorAll("[data-pick]").forEach((b) => b.classList.toggle("on", b.dataset.pick === name));
+}
+
+function followServerTheme(name) {
+  if (document.documentElement.dataset.themePreview || Date.now() - themePickedAt < THEME_SETTLE_MS) return;
+  if (name && name !== document.documentElement.dataset.theme) applyTheme(name);
+}
+
+document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", async () => {
+  const name = b.dataset.pick;
+  try {
+    const res = await fetch("/api/theme", { method: "POST", headers: { "Content-Type": "application/json", "X-HUD": "1" },
+      body: JSON.stringify({ theme: name }) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    themePickedAt = Date.now();
+    delete document.documentElement.dataset.themePreview;
+    applyTheme(name);
+    qkSetMsg("");
+  } catch (err) {
+    qkSetMsg("não deu para trocar o tema", "hot");
+  }
+}));
+applyTheme(document.documentElement.dataset.theme);
+
 function openQuick() {
   qkSetMsg("");
   showTab(qkTab);
@@ -1589,6 +1783,7 @@ async function poll() {
     renderMedia(stats.media);
     renderMaint(stats.maint);
     renderNodes(stats.nodes);
+    followServerTheme(stats.theme);
   } catch (err) {
     setLink(false);
   } finally {

@@ -113,6 +113,18 @@ O tablet só envia o id de um item da lista atual, nunca um comando ou um caminh
   ```
   Ao reiniciar o PC, a câmera volta ligada.
 
+## Temas
+
+Na aba **TEMA** dos ATALHOS há três visuais:
+
+- **Cyberpunk** (padrão): neon ciano e magenta, com brilho e linhas de varredura.
+- **Game Boy** (8 bits): os quatro verdes da tela original e a fonte Press Start 2P. Alertas, botões armados e MIC/CAM desligados aparecem como blocos invertidos.
+- **RPG** (16 bits): janelas azuis com moldura branca e títulos dourados, como os menus dos RPGs de Super Nintendo.
+
+A escolha fica salva no notebook (`~/.config/netrunner-hud/theme.json`), e toda tela com o HUD aberto troca junto em até um segundo. Para ver um tema só numa tela, sem salvar, abra a página com `?theme=gameboy`.
+
+Para criar um tema, acrescente o nome em `THEMES` no `hud_theme.py` e no `index.html`. No CSS, crie um bloco `[data-theme="nome"]` com as cores em trio RGB (`--cyan-rgb: 0 240 255`, etc.) e as fontes, e, se quiser, regras `html[data-theme="nome"] …` para bordas e efeitos. Por fim, adicione um cartão na aba TEMA.
+
 ## Tablet Android
 
 O tablet só precisa do **Termux** com `sshd` e do Chrome. Root é opcional.
@@ -207,11 +219,12 @@ Os testes não tocam em processos, arquivos nem configurações reais: usam past
 | `hud_quick.py` | atalhos de bloquear, suspender, reiniciar e desligar |
 | `hud_launcher.py` | abas APPS e PROJETOS dos atalhos |
 | `hud_privacy.py` | microfone mudo e webcam desligada (aba CHAMADA, MIC e CAM) |
+| `hud_theme.py` | tema escolhido na aba TEMA |
 | `hud_screen.py` | tela do tablet junto com o bloqueio do PC |
 | `hud_attention.py` | lê o estado dos agentes para o alarme |
 | `claude_attention.py`, `agy_attention.py` | hooks do Claude Code e do Antigravity |
 | `claude_statusline.py` | statusLine do Claude Code |
-| `fonts/` | Orbitron e Share Tech Mono (SIL Open Font License) |
+| `fonts/` | Orbitron, Share Tech Mono, Press Start 2P, VT323 e Pixelify Sans (SIL Open Font License) |
 | `deploy/systemd/` | serviços de usuário: o servidor, o túnel para o tablet e um túnel opcional para um llama-server remoto |
 | `deploy/tablet/` | scripts opcionais do Magisk e o túnel de adb |
 | `deploy/camera/` | script root que liga e desliga a webcam, e o instalador da regra sudo |
@@ -219,4 +232,4 @@ Os testes não tocam em processos, arquivos nem configurações reais: usam past
 
 ## Licença
 
-Código sob a licença [MIT](LICENSE). As fontes Orbitron e Share Tech Mono são distribuídas sob a SIL Open Font License 1.1; os textos estão em `fonts/OFL-orbitron.txt` e `fonts/OFL-sharetechmono.txt`.
+Código sob a licença [MIT](LICENSE). As fontes Orbitron, Share Tech Mono, Press Start 2P, VT323 e Pixelify Sans são distribuídas sem modificação sob a SIL Open Font License 1.1; os textos estão em `fonts/OFL-*.txt`.

@@ -16,6 +16,7 @@ from pathlib import Path
 import psutil
 
 import hud_screen
+import hud_theme
 from claude_attention import dismiss_items
 from hud_integrations import Integrations
 from hud_quick import quick_action
@@ -43,7 +44,8 @@ REQUEST_TIMEOUT_S = 30  # a stuck client or frozen tunnel must not hold a thread
 LOCAL_NAMES = ("localhost", "127.0.0.1")
 SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
                     ("Referrer-Policy", "no-referrer"))
-FONTS = {name: STATIC_DIR / "fonts" / name for name in ("orbitron.woff2", "share-tech-mono.woff2")}
+FONTS = {name: STATIC_DIR / "fonts" / name for name in (
+    "orbitron.woff2", "share-tech-mono.woff2", "press-start-2p.woff2", "vt323.woff2", "pixelify-sans.woff2")}
 FONT_CACHE_S = 30 * 86400
 ICON_CACHE_S = 3600  # an icon theme change shows up within the hour
 SKETCH_CACHE_S = 86400  # sketches are never overwritten, so the tablet may keep them
@@ -310,9 +312,13 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps({"ok": True, **_launcher.catalog()}).encode(), "application/json")
         elif path.startswith("/api/launcher/icon/"):
             self._send_icon(path.removeprefix("/api/launcher/icon/"))
+        elif path == "/api/theme":
+            body = {"ok": True, "theme": hud_theme.current(hud_theme.CONFIG_PATH), "themes": list(hud_theme.THEMES)}
+            self._send(200, json.dumps(body).encode(), "application/json")
         elif path == "/api/stats":
             with _lock:
                 payload = {**_latest, **_integrations.snapshot()}
+            payload["theme"] = hud_theme.current(hud_theme.CONFIG_PATH)
             body = json.dumps(payload).encode()
             self._send(200, body, "application/json")
         elif path.startswith("/fonts/") and path.removeprefix("/fonts/") in FONTS:
@@ -464,6 +470,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(403, b"forbidden", "text/plain")
                 return
             self._guarded(lambda: privacy_apply(self._read_json()))
+            return
+        if path == "/api/theme":
+            if self.headers.get("X-HUD") != "1":
+                self._send(403, b"forbidden", "text/plain")
+                return
+            self._guarded(lambda: hud_theme.choose(self._read_json(), hud_theme.CONFIG_PATH))
             return
         if path == "/api/launch":
             if self.headers.get("X-HUD") != "1":

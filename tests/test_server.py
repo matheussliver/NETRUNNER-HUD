@@ -118,7 +118,8 @@ class SketchFailureTest(ServerTest):
 
 class FontRouteTest(ServerTest):
     def test_serves_the_bundled_fonts(self):
-        for name in ("orbitron.woff2", "share-tech-mono.woff2"):
+        for name in ("orbitron.woff2", "share-tech-mono.woff2", "press-start-2p.woff2", "vt323.woff2",
+                     "pixelify-sans.woff2"):
             with self.subTest(name=name):
                 status, body, res = self.request("GET", f"/fonts/{name}")
                 self.assertEqual((status, res.getheader("Content-Type"), body[:4]), (200, "font/woff2", b"wOF2"))
@@ -463,6 +464,37 @@ class PrivacyRoutesTest(ServerTest):
 
         self.assertEqual((bad, failed), (400, 409))
         self.assertIn("regra sudo", body["error"])
+
+
+class ThemeRoutesTest(ServerTest):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(hud_server.hud_theme, "CONFIG_PATH", self.notes / "theme.json")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_reads_and_saves_the_theme(self):
+        _, before, _ = self.request("GET", "/api/theme")
+        saved, body = self.post_json("/api/theme", {"theme": "snes"})
+        _, after, _ = self.request("GET", "/api/theme")
+
+        self.assertEqual(json.loads(before), {"ok": True, "theme": "cyberpunk", "themes": ["cyberpunk", "gameboy", "snes"]})
+        self.assertEqual((saved, body), (200, {"ok": True, "theme": "snes"}))
+        self.assertEqual(json.loads(after)["theme"], "snes")
+
+    def test_saving_needs_the_header_and_a_known_theme(self):
+        no_header, _ = self.post_json("/api/theme", {"theme": "gameboy"}, hud=False)
+        unknown, _ = self.post_json("/api/theme", {"theme": "vaporwave"})
+
+        self.assertEqual((no_header, unknown), (403, 400))
+        self.assertEqual(json.loads(self.request("GET", "/api/theme")[1])["theme"], "cyberpunk")
+
+    def test_stats_carry_the_theme_so_every_screen_follows(self):
+        self.post_json("/api/theme", {"theme": "gameboy"})
+
+        _, body, _ = self.request("GET", "/api/stats")
+
+        self.assertEqual(json.loads(body)["theme"], "gameboy")
 
 
 class OtherRoutesTest(ServerTest):
